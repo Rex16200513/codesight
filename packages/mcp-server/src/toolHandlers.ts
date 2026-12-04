@@ -1,3 +1,5 @@
+import { closeSync, fstatSync, openSync, readSync, realpathSync } from 'node:fs';
+import path from 'node:path';
 import {
   askRepository,
   buildVisualProjectMap,
@@ -24,19 +26,40 @@ import {
   renderVisualProjectMapHtml,
 } from './uiCards.ts';
 
-function inspectionBoard(
+async function inspectionBoard(
   repoMap: Awaited<ReturnType<typeof generateRepoMap>>,
   config: CodeSightConfig,
   paths: string[]
 ) {
   const { index, graph, callGraph } = repoMap;
-  const visualMap = buildVisualProjectMap(index, graph, callGraph);
+  const blueprint = await resolveProjectArchitecture(index, graph, { allowModel: false });
+  const visualMap = buildVisualProjectMap(index, graph, callGraph, undefined, blueprint);
   const visiblePaths = new Set(visualMap.nodes.map(node => node.id));
   return {
     visualMap,
     preferences: getBoardPreferences(config),
     focusedFile: paths.find(file => visiblePaths.has(file)),
   };
+}
+
+function readPrototypeSource(root: string, file: string): string | undefined {
+  try {
+    const realRoot = realpathSync(root);
+    const realFile = realpathSync(path.join(realRoot, file));
+    if (path.relative(realRoot, realFile).split(path.sep)[0] === '..') return;
+    const fd = openSync(realFile, 'r');
+    try {
+      const stat = fstatSync(fd);
+      if (!stat.isFile()) return;
+      const buf = Buffer.alloc(6000);
+      const bytes = readSync(fd, buf, 0, buf.length, 0);
+      return buf.toString('utf8', 0, bytes) + (bytes < stat.size ? '\n… (source excerpt truncated)' : '');
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    return;
+  }
 }
 
 async function handleMapTool(
@@ -48,16 +71,29 @@ async function handleMapTool(
   const cfg = loadCodeSightConfig(repoDir);
   const { map, index, graph, callGraph } = await generateRepoMap(repoDir);
   const override = args.architectureOverride as HostArchitectureOverride | undefined;
+  const prototypeFiles = Array.isArray(args.prototypeFiles)
+    ? args.prototypeFiles.filter((file): file is string => typeof file === 'string').slice(0, 4)
+    : [];
   const forceRefresh = Boolean(args.forceRefresh);
   const llmConfig = cfg.architectureMode === 'heuristic' ? undefined : toActiveLLMConfig(cfg);
   const blueprint = await resolveProjectArchitecture(index, graph, {
     override,
     llmConfig,
     forceRefresh,
+    allowModel: prototypeFiles.length === 0,
   });
   const visualMap = buildVisualProjectMap(index, graph, callGraph, undefined, blueprint);
+  const prototypeKeys = Object.keys(override?.prototypes ?? {});
+  const openFile = prototypeKeys.length === 1
+    ? visualMap.nodes.find(node => node.path === prototypeKeys[0] && node.prototypeSpec?.blocks?.length)?.id
+    : undefined;
+  const sources = [...new Set(prototypeFiles)].map(file => {
+    const node = visualMap.nodes.find(node => node.path === file && node.prototypeKind.startsWith('ui-'));
+    const source = node ? readPrototypeSource(index.rootDir, node.path) : undefined;
+    return { path: file, source };
+  });
   const uri = 'ui://codesight/map/latest';
-  const html = renderVisualProjectMapHtml(visualMap, cfg);
+  const html = renderVisualProjectMapHtml(visualMap, cfg, openFile);
   uiResources.set(uri, { title: `CodeSight Map (${map.repoName})`, html });
 
   const warnNodes = visualMap.nodes.filter((n) => n.healthTips.some((t) => t.level === 'warn'));
@@ -84,10 +120,14 @@ async function handleMapTool(
     result: {
       content: [
         { type: 'text', text: textSummary },
+        ...sources.map(({ path: file, source }) => ({
+          type: 'text',
+          text: source ? `UI source excerpt for ${file}\n${source}` : `UI source unavailable for ${String(file)}`,
+        })),
         { type: 'resource', resource: { uri, mimeType: 'text/html+mcp', text: html } },
       ],
       structuredContent: { map, blueprint, visualMap },
-      _meta: { codesightBoard: { visualMap, preferences: getBoardPreferences(cfg) } },
+      _meta: { codesightBoard: { visualMap, preferences: getBoardPreferences(cfg), openFile } },
     },
   };
 }
@@ -100,7 +140,7 @@ async function handleAskTool(
   const question = String(args.question ?? '').trim();
   const repoMap = await generateRepoMap(repoDir);
   const res = await askRepository(repoDir, question, { repoMap });
-  const board = inspectionBoard(repoMap, loadCodeSightConfig(repoDir), res.hits.map(hit => hit.file.path));
+  const board = await inspectionBoard(repoMap, loadCodeSightConfig(repoDir), res.hits.map(hit => hit.file.path));
   const textSummary = [
     `CodeSight Ask · "${res.question}" (${res.retrievalMs}ms | saved ${res.savedPercent}% tokens: ${res.retrievedSliceTokens}/${res.wholeRepoTokens})`,
     ...res.hits.map(
@@ -129,7 +169,7 @@ async function handleTraceTool(
   const symbol = String(args.symbol ?? '').trim();
   const repoMap = await generateRepoMap(repoDir);
   const trace = await traceSymbol(repoDir, symbol, { repoMap });
-  const board = inspectionBoard(repoMap, loadCodeSightConfig(repoDir), trace.matches.map(match => match.symbol.file));
+  const board = await inspectionBoard(repoMap, loadCodeSightConfig(repoDir), trace.matches.map(match => match.symbol.file));
   const uri = 'ui://codesight/trace/latest';
   const html = renderTraceCardHtml(trace);
   uiResources.set(uri, { title: `CodeSight Trace (${symbol})`, html });

@@ -111,10 +111,10 @@ export const SHEET_CSS = `
     appearance: none;
     border: 1px solid var(--cs-hairline);
     background: var(--cs-card);
-    color: var(--cs-muted);
+    color: var(--cs-blue);
     border-radius: 8px;
-    padding: 4.5px 9px;
-    font-size: 10.5px;
+    padding: 7px 9px;
+    font-size: 11px;
     font-weight: 550;
     display: inline-flex;
     align-items: center;
@@ -129,6 +129,8 @@ export const SHEET_CSS = `
     background: var(--cs-blue-soft);
   }
   .cs-proto-refresh:disabled { opacity: 0.6; cursor: wait; }
+  .cs-proto-status { margin: 0; color: var(--cs-muted); font-size: 11px; }
+  .cs-proto-status:empty { display: none; }
 
   .cs-meta {
     display: flex;

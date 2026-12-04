@@ -68,6 +68,7 @@ function packageOpenAi() {
   const folder = path.join(staging, openAiFolder);
   const bundle = path.join(folder, 'plugins', 'codesight');
   stageRuntime(bundle);
+  cpSync(path.join(root, 'plugins/codesight/skills/codesight-work'), path.join(bundle, 'skills/codesight-work'), { recursive: true });
 
   const screenshots = ['01-architecture-map.png', '02-prototype-modal.png', '03-error-diagnosis.png'];
   const screenshotFolder = path.join(bundle, 'screenshots');
@@ -91,7 +92,7 @@ function packageOpenAi() {
           longDescription: [
             'See how a local codebase fits together without leaving your conversation. Ask CodeSight to open an architecture map, find the files behind a feature, trace a caller, or inspect the impact of an error or uncommitted change.',
             'In a conversation that supports MCP Apps, CodeSight opens an interactive card. Select a file to see its role, dependencies, and dependents in a popup. Follow related files directly from the popup.',
-            'Start a local conversation, select CodeSight, and ask it to show your current project. Provide the project path if the conversation has no local workspace. The desktop plugin needs Node.js. Default analysis runs on your computer without an API key or tunnel.',
+            'In a local ChatGPT Work or Codex conversation, select CodeSight and ask it to show your current project. The desktop plugin needs Node.js. See INSTALL.txt in the release ZIP for local and remote setup.',
           ].join('\n\n'),
           developerName: author.name,
           category: 'Productivity',
@@ -132,15 +133,23 @@ function packageOpenAi() {
       category: 'Productivity',
     }],
   });
-  writeFileSync(path.join(folder, 'INSTALL.txt'), `CodeSight for ChatGPT Desktop and Codex\n\n` +
-    `Requirements: ChatGPT Desktop, the Codex CLI, and Node.js available to the local host.\n\n` +
+  writeFileSync(path.join(folder, 'INSTALL.txt'), `CodeSight for Codex and ChatGPT Work\n\n` +
+    `ChatGPT Work and Codex (local sessions)\n` +
+    `Requirements: Codex CLI and Node.js available to the local host.\n\n` +
     `1. Extract the ZIP and keep this folder. Open a terminal in this folder.\n` +
     `2. Run: codex plugin marketplace add .\n` +
-    `3. Restart ChatGPT Desktop, open Plugins, select CodeSight Local, and install CodeSight.\n` +
-    `   CLI installation: codex plugin add codesight@${marketplaceName}\n` +
-    `4. In a new local conversation select @CodeSight and ask: Show me how my project is organized.\n` +
+    `3. Run: codex plugin add codesight@${marketplaceName}\n` +
+    `   In the desktop app you can also install it from Plugins → CodeSight Local.\n` +
+    `4. In a local Work or Codex conversation select @CodeSight and ask: Show me how my project is organized.\n` +
     `   Supply the absolute project path if the conversation has no selected project. Click a file in the card to open its details.\n\n` +
-    `CodeSight scans on your computer by default. This package uses a local stdio process.\n`);
+    `ChatGPT Work (remote session using a private custom MCP plugin)\n` +
+    `1. Set up OpenAI Secure MCP Tunnel with a runtime API key and a tunnel associated with your ChatGPT workspace.\n` +
+    `   https://developers.openai.com/api/docs/guides/secure-mcp-tunnels\n` +
+    `2. Use this stdio command in the tunnel client. Replace all three paths with absolute paths.\n` +
+    `   "/path/to/node" "/path/to/CodeSight-OpenAI-Desktop/plugins/codesight/server/index.js" --workspace "/path/to/project"\n` +
+    `3. Keep tunnel-client running. In ChatGPT select Plugins → Add custom MCP server → Tunnel, select that tunnel, and create and install the private CodeSight plugin.\n` +
+    `4. Select the private CodeSight plugin in a Work chat. Ask it to map the configured project and click a file in the inline card.\n\n` +
+    `Both paths use the bundled server and original interactive board. Remote sessions send tool results through the tunnel.\n`);
   execFileSync('zip', ['-q', '-X', '-r', archive, openAiFolder], { cwd: staging });
 }
 

@@ -300,18 +300,21 @@ export function installCodeSightPlugin(options: {
         snippet: tomlBlock.trim(),
       });
     } else if (t === 'chatgpt') {
+      const stdioCommand = [mcp.command, ...mcp.args, '--workspace', projectDir]
+        .map(arg => "'" + arg.replaceAll("'", "'\\''") + "'")
+        .join(' ');
       const snippet = [
-        '# 1. 启动 CodeSight Streamable HTTP MCP 服务:',
-        'npm run mcp:http',
-        '# 2. 在 ChatGPT 插件页选择「添加自定义 MCP 服务器」，使用 Secure MCP Tunnel 连接 http://127.0.0.1:4318/mcp',
-        '# 3. 安装个人插件，在 ChatGPT Work 输入 @CodeSight 并请求生成架构图',
+        '# 将以下命令作为 Secure MCP Tunnel 的 stdio 启动命令',
+        stdioCommand,
+        '# 在 ChatGPT 插件页选择「添加自定义 MCP 服务器」→ Tunnel，绑定隧道并安装私人 CodeSight 插件',
+        '# 在 ChatGPT Work 选择私人 @CodeSight 并请求查看配置项目的架构图',
       ].join('\n');
       results.push({
         target: 'chatgpt',
         scope: 'instructions',
-        destination: 'http://127.0.0.1:4318/mcp',
+        destination: 'OpenAI Secure MCP Tunnel',
         action: 'print-snippet',
-        summary: 'ChatGPT Apps / Remote MCP Streamable HTTP 接入指引（支持 ui:// 交互卡片）',
+        summary: 'ChatGPT Work 私人插件接入指引（支持原版交互卡片）',
         snippet,
       });
     }

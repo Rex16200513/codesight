@@ -22,7 +22,7 @@
 
 **CodeSight** is a local-first **GraphRAG code comprehension and diagnostic engine** for AI-assisted coding.
 
-[Quick start](#quick-start) · [Claude Desktop extension](#claude-desktop-extension) · [ChatGPT Desktop and Codex release](#chatgpt-desktop-and-codex-local-plugin) · [ChatGPT Work setup](#chatgpt-work-private-plugin)
+[Quick start](#quick-start) · [ChatGPT Work](#chatgpt-work-local-projects) · [Codex local plugin](#codex-local-plugin) · [Claude Desktop extension](#claude-desktop-extension)
 
 As AI agents edit across dozens of files, two failure modes appear repeatedly: **losing track of architecture** and **silent regressions** (removing validation guards, swallowing exceptions with empty `catch {}`, or hiding type errors with `as any`). CodeSight builds a deterministic AST call graph and dependency map locally in milliseconds, intercepts silent regressions with **zero LLM tokens**, and renders clean interactive visual cards directly inside your AI agent or as a native macOS Floating HUD.
 
@@ -94,7 +94,7 @@ Automatically detects **Frontend**, **Backend**, and **Shared / Core** separatio
 </p>
 
 ### 2. UI Wireframes, Non-UI Relation Graphs & 0-Token Split Tips
-Click any UI module to preview a **typed mini-Figma wireframe** (header, tabs, toggles, sliders, chips, lists, actions — refreshable on demand via the `AI UI` button), or click any backend/core file to inspect its real **local AST dependency mini-graph**. Oversized or high-impact modules are flagged with a subtle amber dot (`● Large`) and a 1-click **Safe Split** prompt that closes the loop by re-running CodeSight after edits.
+Select a UI component and click **Generate with current AI**. On hosts that support MCP Apps messages, the conversation model reads the component and provides the wireframe blocks. CodeSight draws them, caches them locally, and requires no additional API key for this flow. Backend and core files show their **local AST dependency graph**. Large or highly coupled files are flagged with `● Large` and a **Safe Split** prompt.
 
 <p align="center">
   <img src="./assets/screenshots/02-prototype-modal.png" alt="Prototype Modal" width="800" />
@@ -148,8 +148,8 @@ Built for long debugging threads: click the top bar or chevron to collapse any c
 | **VS Code / Copilot** | MCP (`stdio`) | Browser Board + macOS HUD | `node packages/cli/dist/cli.js install --target vscode` |
 | **Cline / Roo Code** | MCP (`stdio`) | Browser Board + Text | `node packages/cli/dist/cli.js install --target cline` |
 | **OpenCode** | Local MCP (`opencode.json`) | Browser Board + Text | `node packages/cli/dist/cli.js install --target opencode` |
-| **ChatGPT Desktop / Codex** | Local plugin (`stdio`) | Chat cards on MCP Apps-capable surfaces | [Local plugin install](#chatgpt-desktop-and-codex-local-plugin) |
-| **ChatGPT Work** | Private custom MCP plugin | Inline MCP Apps | [Plugin setup](#chatgpt-work-private-plugin) |
+| **Codex (CLI or desktop Codex mode)** | Local plugin (`stdio`) | Chat cards on MCP Apps-capable surfaces | [Local plugin install](#codex-local-plugin) |
+| **ChatGPT Work** | Desktop plugin or private MCP plugin | Original interactive board in chat | [Local projects](#chatgpt-work-local-projects) · [Remote conversations](#chatgpt-work-private-plugin) |
 | **macOS Floating HUD** | Local Sidecar (`127.0.0.1:4317`) | Native SwiftUI Window | `npm run hud:open` |
 
 ---
@@ -162,7 +162,14 @@ Built for long debugging threads: click the top bar or chevron to collapse any c
 2. In Claude Desktop, go to **Settings → Desktop app → Extensions → Advanced settings → Install Extension** and select the `.mcpb` file.
 3. In a new chat, ask CodeSight to show the architecture of a project on your computer. Supply the project's absolute path, then select a file in the architecture card to open its details.
 
-### ChatGPT Desktop and Codex local plugin
+### ChatGPT Work local projects
+
+1. Download v1.0.7 or later of `CodeSight-OpenAI-Desktop.zip` from [GitHub Releases](https://github.com/Rex16200513/codesight/releases). Extract it, run `codex plugin marketplace add .` from that folder, and install CodeSight from **Plugins → CodeSight Local** in the desktop app.
+2. In a Work conversation with access to the local project, select `@CodeSight` and ask “Show me how this project is organized.” Click a file in the inline board to inspect its role and dependencies.
+
+The bundled engine analyzes the project locally. This flow needs no tunnel or API key. The packaged renderer has been tested. Automatic activation in the Work client still needs end-to-end verification.
+
+### Codex local plugin
 
 1. Download `CodeSight-OpenAI-Desktop.zip` from a [GitHub release](https://github.com/Rex16200513/codesight/releases) that includes it and extract it. To build it locally, run `npm run openai:pack` after `npm ci`.
 2. With the Codex CLI and Node.js available, run the following from the extracted `CodeSight-OpenAI-Desktop` folder, and keep that folder in place.
@@ -171,8 +178,8 @@ Built for long debugging threads: click the top bar or chevron to collapse any c
    codex plugin marketplace add .
    ```
 
-3. Restart ChatGPT Desktop, open **Plugins**, select **CodeSight Local**, and install **CodeSight**. For Codex CLI, run `codex plugin add codesight@codesight-local`. To verify installation, run `codex plugin list --marketplace codesight-local --json` and look for `codesight@codesight-local` under `installed`.
-4. Open a new local conversation for your project, select `@CodeSight`, and ask **“Show me how my current local project is organized.”** Provide an absolute project path if the conversation has no selected workspace.
+3. Run `codex plugin add codesight@codesight-local`, or restart the desktop app and install it from **Codex → Plugins → CodeSight Local**. To verify installation, run `codex plugin list --marketplace codesight-local --json`.
+4. Open a **local Codex conversation** for your project, select `@CodeSight`, and ask **“Show me how my current local project is organized.”** Provide an absolute project path if the conversation has no selected workspace. For a project opened in ChatGPT Work, follow the [local Work setup](#chatgpt-work-local-projects).
 
 On MCP Apps-compatible surfaces, the result opens as an expanded card. Asking where a feature is implemented or who calls a function also returns the card, focused on a matching file. Click a file for its role and dependencies, then press Esc to return to the board.
 
@@ -221,10 +228,18 @@ In the desktop app, you can also use **Settings → MCP servers → Add server �
 
 ### ChatGPT Work private plugin
 
-1. Run `npm run mcp:http` from the built CodeSight directory and keep it running. In another terminal, check the server with `curl -fsS http://127.0.0.1:4318/health`.
-2. Set up a [Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels#set-up-tunnel-client) for `http://127.0.0.1:4318/mcp`. Configure this local URL in `tunnel-client`. This step requires OpenAI Platform tunnel permissions and a runtime API key. Keep the tunnel client running during setup and use.
-3. In ChatGPT, open **Plugins → Add custom MCP server**, choose **Tunnel**, select your tunnel, and create and install the personal plugin as **CodeSight**. Your ChatGPT workspace must allow custom MCP servers.
-4. In a new Work chat, select `@CodeSight` and ask it to map a project using its absolute path on the machine running CodeSight. Look for the architecture card in the conversation.
+Use the private plugin when a remote Work conversation needs access to a local project.
+
+1. Download and extract `CodeSight-OpenAI-Desktop.zip` from [GitHub Releases](https://github.com/Rex16200513/codesight/releases). Use the bundled server from v1.0.6 or later.
+2. Configure an [OpenAI Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels#set-up-tunnel-client) for your ChatGPT workspace. In `tunnel-client init`, use the stdio sample and supply this command as `--mcp-command`, with paths for your computer:
+
+   ```text
+   "/path/to/node" "/path/to/CodeSight-OpenAI-Desktop/plugins/codesight/server/index.js" --workspace "/path/to/project"
+   ```
+
+   Tunnel setup requires Platform permissions, a runtime API key and a ChatGPT workspace that allows custom MCP servers. Keep `tunnel-client run` running during use. CodeSight analyzes the configured project on your computer and sends tool results to ChatGPT through the tunnel.
+3. Open **ChatGPT → Plugins → Add custom MCP server → Tunnel**, select your tunnel, then create and install the private plugin as **CodeSight**.
+4. In a new Work conversation, select the private `@CodeSight` plugin and ask for the configured project's code structure. Click a file in the inline card to inspect it.
 
 The architecture and diagnosis cards have passed local MCP tests. Rendering in the ChatGPT client still needs end-to-end verification.
 

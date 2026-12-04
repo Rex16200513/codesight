@@ -6,7 +6,7 @@ import type {
 import { DEFAULT_CODESIGHT_CONFIG } from '@codesight/core/engine';
 import { UI_BOARD_CLIENT_JS } from './uiBoardClient.ts';
 import { UI_MCP_APP_CLIENT_JS } from './uiMcpAppClient.ts';
-import { UI_SHEETS_CLIENT_JS } from './uiSheetsClient.ts';
+import { UI_SHEETS_CLIENT_JS, UI_SIDECAR_CLIENT_JS } from './uiSheetsClient.ts';
 import { APPLE_CSS, CHEVRON_SVG, esc, GEAR_SVG, LOGO_SVG, SPARKLE_SVG } from './uiStyles.ts';
 import { UI_SVG_CLIENT_JS } from './uiSvgClient.ts';
 
@@ -20,9 +20,12 @@ export function getBoardPreferences(config: CodeSightConfig) {
 
 export function renderVisualProjectMapHtml(
   payload?: VisualProjectMapPayload,
-  config: CodeSightConfig = DEFAULT_CODESIGHT_CONFIG
+  config: CodeSightConfig = DEFAULT_CODESIGHT_CONFIG,
+  openFile?: string,
+  format: 'document' | 'work-inline' = 'document',
 ): string {
   const isMcpApp = !payload;
+  const isWorkInline = format === 'work-inline';
   const safeData = JSON.stringify(payload ?? { nodes: [], edges: [], lanes: [], totalFiles: 0 })
     .replace(/</g, '\\u003c');
   const safeCfg = JSON.stringify({
@@ -45,6 +48,8 @@ export function renderVisualProjectMapHtml(
 
   const script = `
     const IS_MCP_APP = ${isMcpApp};
+    const IS_WORK_INLINE = ${isWorkInline};
+    const OPEN_FILE = ${JSON.stringify(openFile ?? null).replace(/</g, '\\u003c')};
     const DATA = ${safeData};
     const CFG = ${safeCfg};
     const nodeMap = new Map(DATA.nodes.map(n => [n.id, n]));
@@ -70,19 +75,13 @@ export function renderVisualProjectMapHtml(
     let isRefreshingProtos = false;
 ${UI_SVG_CLIENT_JS}
 ${UI_BOARD_CLIENT_JS}
+${isWorkInline ? 'async function fetchSidecarJson() { return null; }' : UI_SIDECAR_CLIENT_JS}
 ${UI_SHEETS_CLIENT_JS}
 ${isMcpApp ? UI_MCP_APP_CLIENT_JS : ''}
   `;
 
-  return `<!doctype html>
-<html lang="${isEn ? 'en' : 'zh-CN'}">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>${title}</title>
-  <style>${APPLE_CSS}</style>
-</head>
-<body>
+  const style = `<style>${APPLE_CSS}</style>`;
+  const markup = `
   ${isMcpApp ? '<p id="cs-app-status" role="status">CodeSight 正在加载…</p>' : ''}
   <div class="cs-shell${config.collapsedByDefault ? ' is-collapsed' : ''}" id="cs-shell"${isMcpApp ? ' hidden' : ''}>
     <header class="cs-bar">
@@ -100,7 +99,7 @@ ${isMcpApp ? UI_MCP_APP_CLIENT_JS : ''}
           <button type="button" data-lang-btn="zh" class="${!isEn ? 'is-on' : ''}">中文</button>
           <button type="button" data-lang-btn="en" class="${isEn ? 'is-on' : ''}">EN</button>
         </div>
-        ${isMcpApp ? '' : `<button type="button" class="cs-icon-btn" id="cs-open-settings" title="Settings">${GEAR_SVG}</button>`}
+        ${isMcpApp || isWorkInline ? '' : `<button type="button" class="cs-icon-btn" id="cs-open-settings" title="Settings">${GEAR_SVG}</button>`}
         <button type="button" class="cs-icon-btn" id="cs-toggle-collapse" title="Collapse / Expand">${CHEVRON_SVG}</button>
       </div>
     </header>
@@ -138,9 +137,34 @@ ${isMcpApp ? UI_MCP_APP_CLIENT_JS : ''}
     <div class="cs-sheet" id="cs-sheet"></div>
   </dialog>
 
-  <script>${script}</script>
+  <script>${script}</script>`;
+
+  if (isWorkInline) return style + markup;
+
+  return `<!doctype html>
+<html lang="${isEn ? 'en' : 'zh-CN'}">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>${title}</title>
+  ${style}
+</head>
+<body>${markup}
 </body>
 </html>`;
+}
+
+export function renderWorkProjectMapHtml(
+  payload: VisualProjectMapPayload,
+  preferences: ReturnType<typeof getBoardPreferences>,
+  openFile?: string,
+): string {
+  return renderVisualProjectMapHtml(
+    { ...payload, rootDir: undefined },
+    { ...DEFAULT_CODESIGHT_CONFIG, ...preferences, collapsedByDefault: false },
+    openFile,
+    'work-inline',
+  );
 }
 
 /**

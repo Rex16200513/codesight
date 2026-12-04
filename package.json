@@ -1,6 +1,6 @@
 {
   "name": "codesight",
-  "version": "1.0.5",
+  "version": "1.0.7",
   "private": true,
   "license": "MIT",
   "description": "CodeSight — Local-first GraphRAG code comprehension, visual architecture cards (MCP Apps / DeepSeek Harness), and native macOS HUD for AI coding.",

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import type { VisualProjectMapPayload } from '@codesight/core/engine';
 import { BOARD_RESOURCE_URI, MCP_APP_MIME_TYPE } from './protocol.ts';
 import { CodeSightMcpHandler, startStreamableHttpMcpServer } from './server.ts';
 
@@ -70,6 +73,42 @@ test('MCP Apps hosts can prefetch the CodeSight board and receive data for each 
     if (name === 'codesight_trace') assert.equal(focusedFile, 'packages/mcp-server/src/uiCards.ts');
   }
   assert.deepEqual(await handler.handleMessage(resourceRequest), prefetch);
+});
+
+test('The host can submit a selected component wireframe without replacing the board', async t => {
+  const repoDir = mkdtempSync(path.join(tmpdir(), 'codesight-ui-'));
+  t.after(() => rmSync(repoDir, { recursive: true, force: true }));
+  const file = 'MentalModelCard.tsx';
+  const other = 'AnotherCard.tsx';
+  writeFileSync(path.join(repoDir, file), 'export const MentalModelCard = () => <h2>上下文地图</h2>;');
+  writeFileSync(path.join(repoDir, other), 'export const AnotherCard = () => <h2>另一张卡片</h2>;');
+  const handler = new CodeSightMcpHandler();
+  const rpc = async (args: Record<string, unknown>, name = 'codesight_map') => {
+    const reply = await handler.handleMessage({
+      jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: { repoDir, ...args } },
+    });
+    assert.equal(reply?.error, undefined);
+    return reply?.result as {
+      content: Array<{ text?: string }>;
+      _meta: { codesightBoard: { visualMap: VisualProjectMapPayload; openFile?: string } };
+    };
+  };
+
+  const source = await rpc({ prototypeFiles: [file, '../outside.tsx'] });
+  assert.match(source.content[1].text!, /<h2>上下文地图<\/h2>/);
+  assert.doesNotMatch(source.content.map(item => item.text).join('\n'), /<h2>另一张卡片<\/h2>/);
+  assert.match(source.content[2].text!, /unavailable/);
+
+  const prototype = { kind: 'ui-card', visualSummary: '展示上下文地图。', blocks: [{ type: 'header', label: '上下文地图' }] };
+  const generated = await rpc({ architectureOverride: { prototypes: { [file]: prototype } } });
+  const { openFile, visualMap } = generated._meta.codesightBoard;
+  assert.equal(openFile, file);
+  assert.deepEqual(visualMap.nodes.find(node => node.id === file)?.prototypeSpec?.blocks, prototype.blocks);
+  assert.deepEqual(visualMap.zones, source._meta.codesightBoard.visualMap.zones);
+
+  await rpc({ architectureOverride: { prototypes: { [other]: { ...prototype, kind: 'ui-card' } } } });
+  const reloaded = await rpc({ question: 'MentalModelCard' }, 'codesight_ask');
+  assert.equal(reloaded._meta.codesightBoard.visualMap.nodes.filter(node => node.prototypeSpec).length, 2);
 });
 
 test('Stdio MCP Server handles initialize, tools/list, tools/call (trace & diagnose), and ui:// resource read', async () => {

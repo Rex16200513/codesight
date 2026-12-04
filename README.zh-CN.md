@@ -22,7 +22,7 @@
 
 **CodeSight** 是一款本地优先（Local-first）的 **GraphRAG 代码理解与排错引擎**，专为 AI 编程（Cursor、Claude Code、Antigravity、Codex、ChatGPT 等）设计。
 
-[快速开始](#快速开始) · [Claude Desktop 扩展](#claude-desktop-扩展) · [ChatGPT 桌面端 / Codex 本地插件](#chatgpt-桌面端--codex-本地插件) · [ChatGPT Work 私人插件](#chatgpt-work-私人插件)
+[快速开始](#快速开始) · [ChatGPT Work](#chatgpt-work-本地项目) · [Codex 本地插件](#codex-本地插件) · [Claude Desktop 扩展](#claude-desktop-扩展)
 
 当 AI 跨几十个文件改代码时，最常见的两个痛点是 **“看不清整体架构”** 和 **“静默回归”**（AI 为了让报错消失，悄悄删除鉴权校验、写空 `catch {}` 或加 `as any`）。CodeSight 在本地毫秒级构建真实 AST 调用图与依赖图，以 **0 Token 成本** 拦截静默退化，并在 AI 对话内或原生 macOS 悬浮窗中呈现极简可交互架构图。
 
@@ -94,7 +94,7 @@ CodeSight 不是把代码随便切块丢进向量库，而是在本地对代码�
 </p>
 
 ### 2. UI 线框原型、非 UI 关系小图与 0-Token 拆分预警
-点击前端 UI 模块，直接预览**控件级 UI 线框原型**（支持顶栏与弹窗内 `✦ AI 原型` 一键刷新）；点击后端 / 核心逻辑模块，自动展示真实的 **AST 局部依赖关系小图**。体量过大或高耦合文件会以底部图例 `● 建议拆分` 标记，并提供一键**安全拆分指令**（改完后自动提示 AI 再次调用 CodeSight 复验）。
+点击前端组件，在详情里选 **用当前 AI 生成原型**。支持 MCP Apps 消息的客户端会让当前对话模型读取组件代码并回填线框，CodeSight 负责绘制和本地缓存。这个流程无需配置额外的 API Key。点击后端或核心文件会显示 **AST 局部依赖图**。体量过大或高耦合文件会标记 `● 建议拆分`，并提供一键拆分指令。
 
 <p align="center">
   <img src="./assets/screenshots/02-prototype-modal.png" alt="原型弹窗" width="800" />
@@ -148,8 +148,8 @@ CodeSight 不是把代码随便切块丢进向量库，而是在本地对代码�
 | **VS Code / Copilot** | MCP (`stdio`) | 交互全图 + macOS HUD | `node packages/cli/dist/cli.js install --target vscode` |
 | **Cline / Roo Code** | MCP (`stdio`) | 交互全图 + 文本 | `node packages/cli/dist/cli.js install --target cline` |
 | **OpenCode** | 本地 MCP (`opencode.json`) | 交互全图 + 文本 | `node packages/cli/dist/cli.js install --target opencode` |
-| **ChatGPT 桌面端 / Codex** | 本地插件（`stdio`） | 支持 MCP Apps 的会话可显示内嵌卡片 | [本地插件](#chatgpt-桌面端--codex-本地插件) |
-| **ChatGPT Work** | 私人自定义 MCP 插件 | 对话内嵌 MCP Apps | [插件接入](#chatgpt-work-私人插件) |
+| **Codex（CLI 或桌面端 Codex 模式）** | 本地插件（`stdio`） | 支持 MCP Apps 的会话可显示内嵌卡片 | [本地插件](#codex-本地插件) |
+| **ChatGPT Work** | 桌面插件或私人 MCP 插件 | 聊天内嵌原版交互图 | [本地项目](#chatgpt-work-本地项目) · [远程会话](#chatgpt-work-私人插件) |
 | **macOS 悬浮 HUD** | 本地 Sidecar (`127.0.0.1:4317`) | 原生 SwiftUI 置顶浮窗 | `npm run hud:open` |
 
 ---
@@ -162,7 +162,14 @@ CodeSight 不是把代码随便切块丢进向量库，而是在本地对代码�
 2. 在 Claude Desktop 打开**设置 → 桌面应用 → 扩展 → 高级设置 → 安装扩展**，选择 `.mcpb` 文件。
 3. 新开一个对话，提供本机项目的绝对路径，请 CodeSight 生成架构图。点击图中的文件查看弹窗。
 
-### ChatGPT 桌面端 / Codex 本地插件
+### ChatGPT Work 本地项目
+
+1. 从 [GitHub Release](https://github.com/Rex16200513/codesight/releases) 下载 v1.0.7 或更新版本的 `CodeSight-OpenAI-Desktop.zip`。解压后在目录里执行 `codex plugin marketplace add .`，再从桌面端的 **插件 → CodeSight Local** 安装。
+2. 在 Work 对话里选中 Mac 上的项目和 `@CodeSight`，直接问「帮我看看项目的代码结构」。架构图显示在回复里，点击文件可查看职责和依赖。
+
+本地方式由安装包里的引擎扫描项目，无需配置隧道或 API Key。安装包的本地渲染流程已验证，Work 的插件自动触发仍待客户端实测。
+
+### Codex 本地插件
 
 1. 从包含 `CodeSight-OpenAI-Desktop.zip` 的 [GitHub Release](https://github.com/Rex16200513/codesight/releases) 下载并解压。要从源码打包，在 `npm ci` 后运行 `npm run openai:pack`。
 2. 确认本机有 Codex CLI 和 Node.js，在解压出的 `CodeSight-OpenAI-Desktop` 目录运行下面的命令，并保留该目录。
@@ -171,8 +178,8 @@ CodeSight 不是把代码随便切块丢进向量库，而是在本地对代码�
    codex plugin marketplace add .
    ```
 
-3. 重启 ChatGPT 桌面端，在**插件 → CodeSight Local** 中安装 **CodeSight**。使用 Codex CLI 时可运行 `codex plugin add codesight@codesight-local`。运行 `codex plugin list --marketplace codesight-local --json`，确认 `installed` 中有 `codesight@codesight-local`。
-4. 为自己的项目新开一个本地会话，选择 `@CodeSight`，说 **「帮我看看当前项目的代码结构」**。如果会话没有选定项目，再提供项目的绝对路径。
+3. 运行 `codex plugin add codesight@codesight-local`，或重启桌面端，在 **Codex → 插件 → CodeSight Local** 中安装。运行 `codex plugin list --marketplace codesight-local --json` 可检查安装结果。
+4. 为项目新开一个 **Codex 本地会话**，选择 `@CodeSight`，说 **「帮我看看当前项目的代码结构」**。如果会话没有选定项目，再提供项目的绝对路径。在 ChatGPT Work 打开本地项目时，参照 [Work 本地安装](#chatgpt-work-本地项目)。
 
 在支持 MCP Apps 的会话中，结果默认以展开的卡片显示。问「这个功能写在哪」或「谁调用了这个函数」也会返回卡片，并定位到匹配文件。点击文件弹出职责和依赖详情，按 Esc 回到图上。
 
@@ -217,10 +224,18 @@ codex mcp get codesight
 
 ### ChatGPT Work 私人插件
 
-1. 在已构建的 CodeSight 目录运行 `npm run mcp:http` 并保持运行。另开终端执行 `curl -fsS http://127.0.0.1:4318/health`，确认服务已经启动。
-2. 按 [Secure MCP Tunnel 官方步骤](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels#set-up-tunnel-client) 配置隧道。在 `tunnel-client` 里填本地地址 `http://127.0.0.1:4318/mcp`，并保持客户端运行。这一步需要 OpenAI API 平台的隧道权限和运行密钥。
-3. 在 ChatGPT 打开**插件 → 添加自定义 MCP 服务器**，连接方式选 **Tunnel**，选中刚配置的隧道，创建并安装名为 **CodeSight** 的私人插件。你的 ChatGPT 工作区需要允许自定义 MCP 服务器。
-4. 在新的 Work 对话中选择 `@CodeSight`，请它分析运行 CodeSight 的电脑上的项目，提供项目的绝对路径，然后检查对话内的架构卡片。
+需要从远程 Work 会话调用本机项目时，使用此私人插件入口。
+
+1. 从 [GitHub Release](https://github.com/Rex16200513/codesight/releases) 下载并解压 v1.0.6 或更新版本的 `CodeSight-OpenAI-Desktop.zip`。
+2. 按 [Secure MCP Tunnel 官方步骤](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels#set-up-tunnel-client) 为你的 ChatGPT 工作区配置隧道。`tunnel-client init` 选择 stdio 示例，把下面换成你电脑上的绝对路径后传给 `--mcp-command`。
+
+   ```text
+   "/Node.js/绝对路径/node" "/解压目录/CodeSight-OpenAI-Desktop/plugins/codesight/server/index.js" --workspace "/项目绝对路径"
+   ```
+
+   这一步需要 OpenAI 平台的隧道权限、运行密钥，以及允许自定义 MCP 服务器的 ChatGPT 工作区。使用时保持 `tunnel-client run` 运行。CodeSight 在你的电脑上分析指定项目，再通过隧道把工具结果交给 ChatGPT。
+3. 在 **ChatGPT → 插件 → 添加自定义 MCP 服务器 → Tunnel** 选中隧道，创建并安装名为 **CodeSight** 的私人插件。
+4. 在新的 Work 对话中选择私人 `@CodeSight`，说「帮我看看项目的代码结构」，点击对话中原版架构卡片里的文件查看依赖。
 
 架构和诊断卡片已通过本地 MCP 测试，ChatGPT 客户端内的渲染仍待端到端验证。
 

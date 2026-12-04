@@ -19,16 +19,17 @@ export interface UiResourceEntry {
 
 export const SERVER_INFO = {
   name: 'codesight',
-  version: '1.0.4',
+  version: '1.0.7',
 };
 
 export const BOARD_RESOURCE_URI = 'ui://codesight/board.html';
 export const MCP_APP_MIME_TYPE = 'text/html;profile=mcp-app';
 export const SERVER_INSTRUCTIONS =
-  'When the user selects CodeSight and asks to inspect or understand their current project, call codesight_map first and show its interactive card in the conversation. Use codesight_ask for a feature or file search, codesight_trace for a named symbol, and codesight_diagnose for changes or errors. These tools also return a card. Pass the absolute path of the current local workspace when known. Keep the card as the main result and any accompanying text brief.';
+  'When the user selects CodeSight and asks to inspect or understand their current project, call codesight_map first and show its interactive card in the conversation. Use codesight_ask for a feature or file search, codesight_trace for a named symbol, and codesight_diagnose for changes or errors. These tools also return a card. For a component wireframe, inspect its source with codesight_map prototypeFiles if needed, then call codesight_map with architectureOverride.prototypes and render the resulting card. Keep the card as the main result and any accompanying text brief.';
 
 const boardMetadata = {
   ui: { resourceUri: BOARD_RESOURCE_URI },
+  'openai/outputTemplate': BOARD_RESOURCE_URI,
   'openai/ui': { preferredModelDisplayMode: 'inline' },
 };
 
@@ -48,7 +49,13 @@ export const TOOL_DEFINITIONS = [
         architectureOverride: {
           type: 'object',
           description:
-            'Optional semantic architecture blueprint provided by the host AI agent (e.g., custom Frontend / Backend / Shared zones and per-UI-component wireframe prototypes). Cached locally once provided.',
+            'Optional semantic architecture blueprint. To draw UI wireframes, pass {prototypes: {"repo/relative/Component.tsx": {kind: "ui-card", visualSummary: "Component role", blocks: [{type: "header", label: "Title"}, {type: "list", items: ["Row"]}]}}}. Prototype-only updates merge into the current board and are cached locally; zones are optional.',
+        },
+        prototypeFiles: {
+          type: 'array',
+          items: { type: 'string' },
+          maxItems: 4,
+          description: 'On an explicit UI wireframe request, return bounded source excerpts for up to four exact repo-relative UI paths. Use the source to generate architectureOverride.prototypes in a subsequent call.',
         },
         forceRefresh: {
           type: 'boolean',

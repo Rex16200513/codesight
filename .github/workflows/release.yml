@@ -39,6 +39,7 @@ jobs:
         run: |
           node scripts/package-desktop.mjs claude release-assets/CodeSight-Claude-Desktop.mcpb
           node scripts/package-desktop.mjs openai release-assets/CodeSight-OpenAI-Desktop.zip
+          node scripts/test-openai-package.mjs release-assets/CodeSight-OpenAI-Desktop.zip
 
       - name: Upload desktop plugins
         uses: actions/upload-artifact@v4

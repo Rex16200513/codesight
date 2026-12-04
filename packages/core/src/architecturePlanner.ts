@@ -90,7 +90,7 @@ export interface HostArchitectureOverride {
   archetype?: ProjectArchetype;
   archetypeLabel?: string;
   projectHeadline?: string;
-  zones: Array<{
+  zones?: Array<{
     id?: string;
     title: string;
     badge?: string;
@@ -440,7 +440,7 @@ export function normalizeArchitectureBlueprint(
   };
 
   const zones: ArchitectureZone[] = [];
-  override.zones.forEach((z, zi) => {
+  override.zones?.forEach((z, zi) => {
     const groups: ArchitectureGroup[] = [];
     z.groups.forEach((g, gi) => {
       const resolved: string[] = [];
@@ -584,6 +584,7 @@ export async function resolveProjectArchitecture(
   options?: {
     override?: HostArchitectureOverride;
     llmConfig?: LLMConfig;
+    allowModel?: boolean;
     persistCache?: boolean;
     forceRefresh?: boolean;
   }
@@ -596,9 +597,31 @@ export async function resolveProjectArchitecture(
   );
   const currentHash = computeStructureHash(primaryFiles);
 
-  // 1. Host Agent directly supplied semantic architecture (e.g. Antigravity / Claude / ChatGPT!)
-  if (options?.override && options.override.zones.length > 0) {
-    const bp = normalizeArchitectureBlueprint(options.override, index, 'host-agent', 'Host Agent');
+  let cached: ArchitectureBlueprint | undefined;
+  const override = options?.override;
+  if ((!options?.forceRefresh || override) && fs.existsSync(cachePath)) {
+    try {
+      const blueprint = JSON.parse(fs.readFileSync(cachePath, 'utf8')) as ArchitectureBlueprint;
+      if (blueprint.schemaVersion === '1.0' && blueprint.structureHash === currentHash && blueprint.zones?.length > 0) {
+        cached = blueprint;
+      }
+    } catch {
+      // ignore corrupted cache
+    }
+  }
+
+  const hasZones = Array.isArray(override?.zones) && override.zones.length > 0;
+  if (override && (hasZones || override.prototypes)) {
+    const base = cached ?? detectSmartArchitecture(index, graph);
+    const input = hasZones ? override : { ...base, prototypes: override.prototypes };
+    const normalized = normalizeArchitectureBlueprint(input, index, 'host-agent', 'Host Agent');
+    if (!hasZones && !normalized.prototypes) return base;
+    const bp = hasZones ? normalized : {
+      ...base,
+      source: normalized.source,
+      modelName: normalized.modelName,
+      prototypes: { ...base.prototypes, ...normalized.prototypes },
+    };
     if (persistCache) {
       try {
         fs.mkdirSync(path.dirname(cachePath), { recursive: true });
@@ -609,18 +632,8 @@ export async function resolveProjectArchitecture(
     }
     return bp;
   }
-
-  // 2. Check cached LLM / Host-Agent architecture blueprint (skip when forceRefresh is requested)
-  if (!options?.forceRefresh && fs.existsSync(cachePath)) {
-    try {
-      const cached = JSON.parse(fs.readFileSync(cachePath, 'utf8')) as ArchitectureBlueprint;
-      if (cached.schemaVersion === '1.0' && cached.structureHash === currentHash && cached.zones?.length > 0) {
-        return cached;
-      }
-    } catch {
-      // ignore corrupted cache
-    }
-  }
+  if (!options?.forceRefresh && cached) return cached;
+  if (options?.allowModel === false) return detectSmartArchitecture(index, graph);
 
   // 3. Optional ultra-low-token BYOK LLM architecture classification (~350 tokens once per repo structure!)
   const llm = options?.llmConfig?.enabled ? options.llmConfig : resolveEnvLLMConfig();

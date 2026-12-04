@@ -9,7 +9,7 @@ export const UI_MCP_APP_CLIENT_JS = `
       window.parent.postMessage({ jsonrpc: '2.0', method, params }, '*');
     }
 
-    function showToolBoard({ visualMap, preferences, focusedFile }) {
+    function showToolBoard({ visualMap, preferences, focusedFile, openFile }) {
       Object.assign(DATA, visualMap);
       DATA.activeDiagnosis = visualMap.activeDiagnosis;
       Object.assign(CFG, preferences);
@@ -19,7 +19,7 @@ export const UI_MCP_APP_CLIENT_JS = `
       activeModalId = null;
       settingsOpen = false;
       if (backdropEl.open) closeSheet();
-      hoveredId = DATA.activeDiagnosis?.targetNodeId || focusedFile || null;
+      hoveredId = DATA.activeDiagnosis?.targetNodeId || openFile || focusedFile || null;
       const focusedNode = nodeMap.get(hoveredId);
       if (focusedNode) expandedGroups.add(focusedNode.laneId);
       faultStripEl.style.display = DATA.activeDiagnosis ? '' : 'none';
@@ -29,7 +29,8 @@ export const UI_MCP_APP_CLIENT_JS = `
       appStatusEl.hidden = true;
       shellEl.hidden = false;
       renderBoard();
-      setCollapsed(CFG.collapsedByDefault);
+      setCollapsed(CFG.collapsedByDefault && !openFile);
+      if (openFile) openFileSheet(openFile);
     }
 
     window.addEventListener('message', event => {

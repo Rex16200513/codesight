@@ -4,22 +4,56 @@ import { SPARKLE_SVG } from './uiStyles.ts';
  * Client-side sheets (File Detail Modal, 3-tier LLM UI Prototype Refresh flow, Settings Drawer with BYOK API Key)
  * + standard MCP Apps JSON-RPC bridge (`tools/call` & `ui/message`) and DOM event wiring.
  */
-export const UI_SHEETS_CLIENT_JS = `
-    const SPARKLE_HTML = ${JSON.stringify(SPARKLE_SVG)};
+export const UI_SIDECAR_CLIENT_JS = `
     const SIDECAR_FALLBACK_ORIGIN = 'http://127.0.0.1:4317';
-    let mcpRpcSeq = 1;
-
-    function getRepoDirArg() {
-      const q = IS_MCP_APP ? null : new URLSearchParams(location.search).get('repo');
-      return q || DATA.rootDir || undefined;
-    }
 
     function getSidecarEndpoint(path) {
       if (location.protocol === 'http:' || location.protocol === 'https:') return path;
       return SIDECAR_FALLBACK_ORIGIN + path;
     }
 
-    function callMcpAppHost(method, params, timeoutMs) {
+    async function fetchSidecarJson(path, bodyObj, timeoutMs) {
+      if (IS_MCP_APP) return null;
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 35000) : null;
+      try {
+        const res = await fetch(getSidecarEndpoint(path), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(bodyObj),
+          ...(ctrl ? { signal: ctrl.signal } : {}),
+        });
+        if (!res.ok) return { _httpError: true, status: res.status };
+        return await res.json();
+      } catch {
+        return null;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+`;
+
+export const UI_SHEETS_CLIENT_JS = `
+    const SPARKLE_HTML = ${JSON.stringify(SPARKLE_SVG)};
+    let mcpRpcSeq = 1;
+
+    function getRepoDirArg() {
+      const q = IS_MCP_APP || IS_WORK_INLINE ? null : new URLSearchParams(location.search).get('repo');
+      return q || DATA.rootDir || undefined;
+    }
+
+    async function callMcpAppHost(method, params, timeoutMs) {
+      if (IS_WORK_INLINE) {
+        if (method !== 'ui/message' || typeof window.openai?.sendFollowUpMessage !== 'function') return null;
+        const prompt = params.content?.find(item => item.type === 'text')?.text;
+        if (!prompt) return null;
+        try {
+          await window.openai.sendFollowUpMessage({ prompt });
+          return { result: {} };
+        } catch {
+          return null;
+        }
+      }
       return new Promise((resolve) => {
         if (!window.parent || window.parent === window) { resolve(null); return; }
         const id = 'cs-' + (mcpRpcSeq++);
@@ -46,34 +80,13 @@ export const UI_SHEETS_CLIENT_JS = `
       });
     }
 
-    async function fetchSidecarJson(path, bodyObj, timeoutMs) {
-      if (IS_MCP_APP) return null;
-      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 35000) : null;
-      try {
-        const res = await fetch(getSidecarEndpoint(path), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(bodyObj),
-          ...(ctrl ? { signal: ctrl.signal } : {}),
-        });
-        if (!res.ok) return { _httpError: true, status: res.status };
-        return await res.json();
-      } catch {
-        return null;
-      } finally {
-        if (timer) clearTimeout(timer);
-      }
-    }
-
-    function buildRefreshProtoPrompt(singleNode) {
-      const uiFiles = singleNode
-        ? [singleNode.path]
-        : DATA.nodes.filter(n => isUiProtoKind(n.prototypeKind)).map(n => n.path).slice(0, 14);
-      const listStr = uiFiles.join(', ');
+    function buildRefreshProtoPrompt(uiFiles) {
+      const repoDir = getRepoDirArg();
+      const sourceArgs = JSON.stringify({ repoDir, prototypeFiles: uiFiles });
+      const files = JSON.stringify(uiFiles);
       return isEn()
-        ? '[CodeSight UI Prototypes] Inspect the UI component(s) (' + listStr + ') in "' + DATA.repoName + '" and call codesight_map with architectureOverride.prototypes using typed wireframe blocks (header, tabs, toggle, slider, chips, list, search, highlight, actions) so each UI component renders an accurate mini-Figma preview.'
-        : '[CodeSight UI 原型生成] 请阅读仓库 "' + DATA.repoName + '" 中的 UI 组件代码（' + listStr + '），并调用 codesight_map 传入 architectureOverride.prototypes（使用 header/tabs/toggle/slider/chips/list/search/highlight/actions 控件块），为每个 UI 组件生成精准的原型示意图。';
+        ? 'Use CodeSight to generate wireframes for these UI components: ' + files + '. Read their source first; if you need local source, call codesight_map with ' + sourceArgs + '. Then call codesight_map for the same repoDir with architectureOverride.prototypes keyed by those exact paths. For each component use its UI kind, visualSummary and up to five typed blocks (header, tabs, toggle, slider, chips, list, search, highlight, actions) grounded in the source. Return the updated card. Do not edit files or replace the architecture zones.'
+        : '请用 CodeSight 为这些组件生成线框原型：' + files + '。先看组件源码；需要读取本机源码时，调用 codesight_map，参数为 ' + sourceArgs + '。然后对同一个 repoDir 再调用 codesight_map，把原型放入 architectureOverride.prototypes，以以上精确相对路径为键。每项包含 UI kind、visualSummary 和最多五个基于源码的控件块（header、tabs、toggle、slider、chips、list、search、highlight、actions）。请返回更新后的卡片，不要编辑项目源码或重做架构分区。';
     }
 
     function openPromptSheet(title, desc, promptText, copiedOk) {
@@ -95,7 +108,7 @@ export const UI_SHEETS_CLIENT_JS = `
         '<div class="cs-sheet-foot">' +
           '<div class="cs-actions">' +
             '<button type="button" class="cs-btn-primary" id="cs-copy-proto-prompt">' + escHtml(copiedOk ? t.copied : t.protoBtn) + '</button>' +
-            '<button type="button" class="cs-btn-ghost" id="cs-open-set-from-proto">' + escHtml(t.settings) + '</button>' +
+            (IS_MCP_APP || IS_WORK_INLINE ? '' : '<button type="button" class="cs-btn-ghost" id="cs-open-set-from-proto">' + escHtml(t.settings) + '</button>') +
           '</div>' +
         '</div>';
       showSheet();
@@ -114,6 +127,10 @@ export const UI_SHEETS_CLIENT_JS = `
 
     async function triggerRefreshUiPrototypes(singleNode, triggerBtn) {
       if (isRefreshingProtos) return;
+      const uiFiles = singleNode
+        ? [singleNode.path]
+        : DATA.nodes.filter(n => isUiProtoKind(n.prototypeKind)).map(n => n.path).slice(0, 4);
+      if (!uiFiles.length) return;
       isRefreshingProtos = true;
       const t = tr();
       const barBtn = document.getElementById('cs-refresh-proto');
@@ -125,7 +142,27 @@ export const UI_SHEETS_CLIENT_JS = `
       if (triggerBtn) triggerBtn.textContent = t.protoRefreshing;
 
       try {
-        // Tier 1: Direct call to CodeSight Sidecar (works on http://127.0.0.1:4317 AND cross-origin when host allows localhost)
+        const promptText = buildRefreshProtoPrompt(uiFiles);
+        const msgReply = await callMcpAppHost(
+          'ui/message',
+          { role: 'user', content: [{ type: 'text', text: promptText }] },
+          3500
+        );
+        let sent = Boolean(msgReply?.result && !msgReply.result.isError);
+        if (!sent && msgReply?.error?.code === -32601 && typeof window.openai?.sendFollowUpMessage === 'function') {
+          try {
+            await window.openai.sendFollowUpMessage({ prompt: promptText });
+            sent = true;
+          } catch {}
+        }
+        if (sent) {
+          const status = triggerBtn && document.getElementById('cs-modal-proto-status');
+          if (status) status.textContent = t.protoRequestSent;
+          else if (footHintEl) footHintEl.textContent = t.protoRequestSent;
+          return;
+        }
+
+        // Standalone board can still use its configured local sidecar.
         const isSameHttp = location.protocol === 'http:' || location.protocol === 'https:';
         const data = await fetchSidecarJson(
           '/api/refresh-prototypes',
@@ -154,36 +191,8 @@ export const UI_SHEETS_CLIENT_JS = `
           }
         }
 
-        // Tier 2: Standard MCP Apps bidirectional JSON-RPC host bridge (Claude / ChatGPT Apps / Antigravity / Cursor)
-        const promptText = buildRefreshProtoPrompt(singleNode);
-        const uiFiles = singleNode
-          ? [singleNode.path]
-          : DATA.nodes.filter(n => isUiProtoKind(n.prototypeKind)).map(n => n.path);
-
-        if (CFG.llm && CFG.llm.enabled) {
-          const toolReply = await callMcpAppHost(
-            'tools/call',
-            { name: 'codesight_map', arguments: { repoDir: getRepoDirArg(), forceRefresh: true } },
-            2000
-          );
-          if (toolReply && !toolReply.error) {
-            if (footHintEl) footHintEl.textContent = t.protoHostSent;
-            return;
-          }
-        }
-
-        const msgReply = await callMcpAppHost(
-          'ui/message',
-          { role: 'user', content: [{ type: 'text', text: promptText }] },
-          1200
-        );
-        if (msgReply && !msgReply.error) {
-          if (footHintEl) footHintEl.textContent = t.protoHostSent;
-          return;
-        }
-
         // Legacy custom event for host wrappers
-        window.parent?.postMessage({
+        if (!IS_WORK_INLINE) window.parent?.postMessage({
           type: 'codesight:refreshPrototypes',
           repoName: DATA.repoName,
           repoDir: getRepoDirArg(),
@@ -191,7 +200,7 @@ export const UI_SHEETS_CLIENT_JS = `
           prompt: promptText,
         }, '*');
 
-        // Tier 3: Offline static sandbox fallback (e.g., Orca network-blocked chat preview / saved HTML)
+        // Offline previews can hand off the same request as text.
         const ok = await copyTextReliable(promptText);
         if (singleNode && activeModalId) {
           showPromptBox(promptText, ok);
@@ -217,6 +226,7 @@ export const UI_SHEETS_CLIENT_JS = `
       const t = tr();
       const isFault = Boolean(DATA.activeDiagnosis && DATA.activeDiagnosis.targetNodeId === id);
       const isUiNode = isUiProtoKind(node.prototypeKind);
+      const hasPrototype = Boolean(node.prototypeSpec?.blocks?.length || node.prototypeSpec?.elements?.length);
       const callers = node.allDownstreamPaths.length;
       const stateColor = isFault ? 'var(--cs-red)' : callers >= 5 ? 'var(--cs-amber)' : 'var(--cs-green)';
       const stateLabel = isFault ? t.faultState : t.callers(callers);
@@ -264,10 +274,11 @@ export const UI_SHEETS_CLIENT_JS = `
 
       const protoBlock =
         '<div class="cs-proto-col">' +
-          '<div class="cs-proto">' + renderPrototypeSvg(node) + '</div>' +
           (isUiNode
-            ? '<button type="button" class="cs-proto-refresh" id="cs-modal-refresh-proto">' + SPARKLE_HTML + '<span>' + escHtml(t.protoModalRefresh) + '</span></button>'
+            ? '<button type="button" class="cs-proto-refresh" id="cs-modal-refresh-proto">' + SPARKLE_HTML + '<span>' + escHtml(hasPrototype ? t.protoModalRefresh : t.protoModalGenerate) + '</span></button>'
             : '') +
+          '<div class="cs-proto">' + renderPrototypeSvg(node) + '</div>' +
+          (isUiNode ? '<p class="cs-proto-status" id="cs-modal-proto-status" role="status"></p>' : '') +
         '</div>';
 
       const crumbZone = tr().zones[node.zoneKind] || (isEn() ? node.zoneKind : node.zoneTitle);
@@ -319,7 +330,7 @@ export const UI_SHEETS_CLIENT_JS = `
 
         // 1. Copy IMMEDIATELY while synchronous user gesture is still active (never expire after async timeout!)
         const ok = await copyTextReliable(promptText);
-        window.parent?.postMessage({ type: 'codesight:actionPrompt', nodeId: node.id, prompt: promptText }, '*');
+        if (!IS_WORK_INLINE) window.parent?.postMessage({ type: 'codesight:actionPrompt', nodeId: node.id, prompt: promptText }, '*');
 
         if (ok) {
           btn.textContent = t.copied;
@@ -576,7 +587,13 @@ export const UI_SHEETS_CLIENT_JS = `
     window.addEventListener('resize', () => { if (!isCollapsed) drawDashedLines(); });
 
     if (!IS_MCP_APP) {
+      const node = nodeMap.get(OPEN_FILE);
+      if (node) {
+        hoveredId = node.id;
+        expandedGroups.add(node.laneId);
+      }
       renderBoard();
-      setCollapsed(isCollapsed);
+      setCollapsed(isCollapsed && !node);
+      if (node) openFileSheet(node.id);
     }
 `;
