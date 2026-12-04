@@ -6,7 +6,7 @@
   <a href="https://github.com/Rex16200513/codesight/actions/workflows/ci.yml"><img src="https://github.com/Rex16200513/codesight/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/Rex16200513/codesight/releases"><img src="https://img.shields.io/github/v/release/Rex16200513/codesight?style=flat-square&color=111111" alt="Latest Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat-square" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/node-%3E%3D18-111111?style=flat-square" alt="Node >= 18" />
+  <img src="https://img.shields.io/badge/Node.js-24%20tested-111111?style=flat-square" alt="已验证 Node.js 24" />
   <img src="https://img.shields.io/badge/语言-TS%20%7C%20JS%20%7C%20Python-0071E3?style=flat-square" alt="TS, JS, Python" />
   <img src="https://img.shields.io/badge/协议-MCP%20%2B%20MCP%20Apps-0071E3?style=flat-square" alt="MCP + MCP Apps" />
 </p>
@@ -21,6 +21,8 @@
 ---
 
 **CodeSight** 是一款本地优先（Local-first）的 **GraphRAG 代码理解与排错引擎**，专为 AI 编程（Cursor、Claude Code、Antigravity、Codex、ChatGPT 等）设计。
+
+[快速开始](#快速开始) · [Claude Desktop 扩展](#claude-desktop-扩展) · [ChatGPT 桌面端 / Codex 本地插件](#chatgpt-桌面端--codex-本地插件) · [ChatGPT Work 私人插件](#chatgpt-work-私人插件)
 
 当 AI 跨几十个文件改代码时，最常见的两个痛点是 **“看不清整体架构”** 和 **“静默回归”**（AI 为了让报错消失，悄悄删除鉴权校验、写空 `catch {}` 或加 `as any`）。CodeSight 在本地毫秒级构建真实 AST 调用图与依赖图，以 **0 Token 成本** 拦截静默退化，并在 AI 对话内或原生 macOS 悬浮窗中呈现极简可交互架构图。
 
@@ -140,24 +142,52 @@ CodeSight 不是把代码随便切块丢进向量库，而是在本地对代码�
 | **DeepSeek Harness (`dsh`)** | 原生 Cordis 插件包（`@codesight/dsh-plugin`）+ MCP Overlay | Web UI 原生插槽卡片 | `dsh plugin add ./packages/dsh-plugin` 或 `... install --target dsh` |
 | **Antigravity** | 原生插件 + MCP Apps (`stdio`) | 对话内嵌交互卡 | `node packages/cli/dist/cli.js install --target antigravity` |
 | **Claude Code** | MCP (`stdio`) | 对话 / 交互全图 | `node packages/cli/dist/cli.js install --target claude-code` |
-| **Claude Desktop** | MCP Apps (`stdio`) | 对话内嵌交互卡 | `node packages/cli/dist/cli.js install --target claude-desktop` |
+| **Claude Desktop** | 桌面扩展（`.mcpb`） | 对话内嵌交互卡 | [安装扩展](#claude-desktop-扩展) |
 | **Cursor** | MCP (`stdio`) | 交互全图 + 文本 | `node packages/cli/dist/cli.js install --target cursor` |
 | **Windsurf** | MCP (`stdio`) | 交互全图 + 文本 | `node packages/cli/dist/cli.js install --target windsurf` |
 | **VS Code / Copilot** | MCP (`stdio`) | 交互全图 + macOS HUD | `node packages/cli/dist/cli.js install --target vscode` |
 | **Cline / Roo Code** | MCP (`stdio`) | 交互全图 + 文本 | `node packages/cli/dist/cli.js install --target cline` |
 | **OpenCode** | 本地 MCP (`opencode.json`) | 交互全图 + 文本 | `node packages/cli/dist/cli.js install --target opencode` |
-| **OpenAI Codex CLI** | MCP (`stdio`) | 交互全图 + 文本 | `node packages/cli/dist/cli.js install --target codex` |
-| **ChatGPT Apps / 远程** | Streamable HTTP (`/mcp`) | 对话内嵌 MCP Apps | `npm run mcp:http` |
+| **ChatGPT 桌面端 / Codex** | 本地插件（`stdio`） | 支持 MCP Apps 的会话可显示内嵌卡片 | [本地插件](#chatgpt-桌面端--codex-本地插件) |
+| **ChatGPT Work** | 私人自定义 MCP 插件 | 对话内嵌 MCP Apps | [插件接入](#chatgpt-work-私人插件) |
 | **macOS 悬浮 HUD** | 本地 Sidecar (`127.0.0.1:4317`) | 原生 SwiftUI 置顶浮窗 | `npm run hud:open` |
+
+---
+
+## 下载并安装桌面插件
+
+### Claude Desktop 扩展
+
+1. 在包含 `CodeSight-Claude-Desktop.mcpb` 的 [GitHub Release](https://github.com/Rex16200513/codesight/releases) 中下载该文件。从当前代码构建时，运行 `npm ci` 后执行 `npm run mcpb:pack`，安装包在 `dist/CodeSight-Claude-Desktop.mcpb`。
+2. 在 Claude Desktop 打开**设置 → 桌面应用 → 扩展 → 高级设置 → 安装扩展**，选择 `.mcpb` 文件。
+3. 新开一个对话，提供本机项目的绝对路径，请 CodeSight 生成架构图。点击图中的文件查看弹窗。
+
+### ChatGPT 桌面端 / Codex 本地插件
+
+1. 从包含 `CodeSight-OpenAI-Desktop.zip` 的 [GitHub Release](https://github.com/Rex16200513/codesight/releases) 下载并解压。要从源码打包，在 `npm ci` 后运行 `npm run openai:pack`。
+2. 确认本机有 Codex CLI 和 Node.js，在解压出的 `CodeSight-OpenAI-Desktop` 目录运行下面的命令，并保留该目录。
+
+   ```bash
+   codex plugin marketplace add .
+   ```
+
+3. 重启 ChatGPT 桌面端，在**插件 → CodeSight Local** 中安装 **CodeSight**。使用 Codex CLI 时可运行 `codex plugin add codesight@codesight-local`。运行 `codex plugin list --marketplace codesight-local --json`，确认 `installed` 中有 `codesight@codesight-local`。
+4. 为自己的项目新开一个本地会话，选择 `@CodeSight`，说 **「帮我看看当前项目的代码结构」**。如果会话没有选定项目，再提供项目的绝对路径。
+
+在支持 MCP Apps 的会话中，结果默认以展开的卡片显示。问「这个功能写在哪」或「谁调用了这个函数」也会返回卡片，并定位到匹配文件。点击文件弹出职责和依赖详情，按 Esc 回到图上。
+
+桌面端通过 `stdio` 启动包内服务，默认扫描无需配置服务地址、隧道或 API Key。已验证安装包和 MCP 卡片响应，ChatGPT 桌面端的渲染仍待实测。
 
 ---
 
 ## 快速开始
 
+以下步骤使用 Git 和 Node.js 24。
+
 ```bash
 git clone https://github.com/Rex16200513/codesight.git
 cd codesight
-npm install && npm run build
+npm ci && npm run build
 ```
 
 ### 1. 一键安装到你的 AI Agent
@@ -171,6 +201,28 @@ node packages/cli/dist/cli.js install --target windsurf
 # 预览全部 11 款主流 Agent 安装目标：
 node packages/cli/dist/cli.js install --target all --dry-run
 ```
+
+在支持 MCP Apps 的客户端或 DeepSeek Harness 中，先请 CodeSight 生成项目架构图。点击卡片中的文件即可弹出职责、预览和依赖详情，也可以继续点弹窗里的关联文件。按 Esc 返回架构图。支持基础 MCP 工具调用的客户端可使用文本结果。
+
+### 从源码接入 Codex MCP
+
+构建后，在 CodeSight 目录里用 Codex CLI 注册本地 MCP。
+
+```bash
+codex mcp add codesight -- "$(command -v node)" "$PWD/packages/mcp-server/dist/index.js"
+codex mcp get codesight
+```
+
+也可以在桌面端打开**设置 → MCP 服务器 → 添加服务器 → STDIO**。命令填 `command -v node` 打印的绝对路径，参数填 `packages/mcp-server/dist/index.js` 的绝对路径。重启后在本地对话里用 `/mcp` 检查。
+
+### ChatGPT Work 私人插件
+
+1. 在已构建的 CodeSight 目录运行 `npm run mcp:http` 并保持运行。另开终端执行 `curl -fsS http://127.0.0.1:4318/health`，确认服务已经启动。
+2. 按 [Secure MCP Tunnel 官方步骤](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels#set-up-tunnel-client) 配置隧道。在 `tunnel-client` 里填本地地址 `http://127.0.0.1:4318/mcp`，并保持客户端运行。这一步需要 OpenAI API 平台的隧道权限和运行密钥。
+3. 在 ChatGPT 打开**插件 → 添加自定义 MCP 服务器**，连接方式选 **Tunnel**，选中刚配置的隧道，创建并安装名为 **CodeSight** 的私人插件。你的 ChatGPT 工作区需要允许自定义 MCP 服务器。
+4. 在新的 Work 对话中选择 `@CodeSight`，请它分析运行 CodeSight 的电脑上的项目，提供项目的绝对路径，然后检查对话内的架构卡片。
+
+架构和诊断卡片已通过本地 MCP 测试，ChatGPT 客户端内的渲染仍待端到端验证。
 
 ### 2. 在浏览器直接打开交互全图
 

@@ -5,19 +5,28 @@ import type {
 } from '@codesight/core/engine';
 import { DEFAULT_CODESIGHT_CONFIG } from '@codesight/core/engine';
 import { UI_BOARD_CLIENT_JS } from './uiBoardClient.ts';
+import { UI_MCP_APP_CLIENT_JS } from './uiMcpAppClient.ts';
 import { UI_SHEETS_CLIENT_JS } from './uiSheetsClient.ts';
 import { APPLE_CSS, CHEVRON_SVG, esc, GEAR_SVG, LOGO_SVG, SPARKLE_SVG } from './uiStyles.ts';
 import { UI_SVG_CLIENT_JS } from './uiSvgClient.ts';
 
-export function renderVisualProjectMapHtml(
-  payload: VisualProjectMapPayload,
-  config: CodeSightConfig = DEFAULT_CODESIGHT_CONFIG
-): string {
-  const safeData = JSON.stringify(payload).replace(/</g, '\\u003c');
-  const safeCfg = JSON.stringify({
+export function getBoardPreferences(config: CodeSightConfig) {
+  return {
     language: config.language,
     dashedLines: config.dashedLines,
     collapsedByDefault: config.collapsedByDefault,
+  };
+}
+
+export function renderVisualProjectMapHtml(
+  payload?: VisualProjectMapPayload,
+  config: CodeSightConfig = DEFAULT_CODESIGHT_CONFIG
+): string {
+  const isMcpApp = !payload;
+  const safeData = JSON.stringify(payload ?? { nodes: [], edges: [], lanes: [], totalFiles: 0 })
+    .replace(/</g, '\\u003c');
+  const safeCfg = JSON.stringify({
+    ...getBoardPreferences(config),
     autoOpenBrowser: config.autoOpenBrowser,
     silentRegressionGuard: config.silentRegressionGuard,
     architectureMode: config.architectureMode,
@@ -29,10 +38,13 @@ export function renderVisualProjectMapHtml(
     },
   }).replace(/</g, '\\u003c');
 
-  const diag = payload.activeDiagnosis;
+  const diag = payload?.activeDiagnosis;
   const isEn = config.language === 'en';
+  const title = payload ? `CodeSight · ${esc(payload.repoName)}` : 'CodeSight';
+  const faultHeadline = isEn ? diag?.headlineEn : diag?.headline;
 
   const script = `
+    const IS_MCP_APP = ${isMcpApp};
     const DATA = ${safeData};
     const CFG = ${safeCfg};
     const nodeMap = new Map(DATA.nodes.map(n => [n.id, n]));
@@ -59,6 +71,7 @@ export function renderVisualProjectMapHtml(
 ${UI_SVG_CLIENT_JS}
 ${UI_BOARD_CLIENT_JS}
 ${UI_SHEETS_CLIENT_JS}
+${isMcpApp ? UI_MCP_APP_CLIENT_JS : ''}
   `;
 
   return `<!doctype html>
@@ -66,16 +79,17 @@ ${UI_SHEETS_CLIENT_JS}
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>CodeSight · ${esc(payload.repoName)}</title>
+  <title>${title}</title>
   <style>${APPLE_CSS}</style>
 </head>
 <body>
-  <div class="cs-shell${config.collapsedByDefault ? ' is-collapsed' : ''}" id="cs-shell">
+  ${isMcpApp ? '<p id="cs-app-status" role="status">CodeSight 正在加载…</p>' : ''}
+  <div class="cs-shell${config.collapsedByDefault ? ' is-collapsed' : ''}" id="cs-shell"${isMcpApp ? ' hidden' : ''}>
     <header class="cs-bar">
       <div class="cs-brand" id="cs-brand-toggle" title="Click to collapse or expand">
         <span class="cs-mark">${LOGO_SVG}</span>
         <span class="cs-brand-name">CodeSight</span>
-        <span class="cs-brand-repo">· ${esc(payload.repoName)}</span>
+        <span class="cs-brand-repo" id="cs-brand-repo">${payload ? `· ${esc(payload.repoName)}` : ''}</span>
         <span class="cs-collapsed-pill" id="cs-collapsed-pill"></span>
       </div>
       <div class="cs-bar-right">
@@ -86,18 +100,18 @@ ${UI_SHEETS_CLIENT_JS}
           <button type="button" data-lang-btn="zh" class="${!isEn ? 'is-on' : ''}">中文</button>
           <button type="button" data-lang-btn="en" class="${isEn ? 'is-on' : ''}">EN</button>
         </div>
-        <button type="button" class="cs-icon-btn" id="cs-open-settings" title="Settings">${GEAR_SVG}</button>
+        ${isMcpApp ? '' : `<button type="button" class="cs-icon-btn" id="cs-open-settings" title="Settings">${GEAR_SVG}</button>`}
         <button type="button" class="cs-icon-btn" id="cs-toggle-collapse" title="Collapse / Expand">${CHEVRON_SVG}</button>
       </div>
     </header>
 
     <div class="cs-body-wrap">
       ${
-        diag
-          ? `<div class="cs-fault-strip">
+        diag || isMcpApp
+          ? `<div class="cs-fault-strip" id="cs-fault-strip"${diag ? '' : ' style="display:none"'}>
               <div class="cs-fault-msg">
                 <span class="cs-fault-dot"></span>
-                <span class="cs-fault-text" id="cs-fault-text">${esc(isEn ? diag.headlineEn : diag.headline)}</span>
+                <span class="cs-fault-text" id="cs-fault-text">${esc(faultHeadline ?? '')}</span>
               </div>
               <button type="button" class="cs-fault-act" id="cs-open-fault">${isEn ? 'Inspect fix' : '查看修复'}</button>
             </div>`
@@ -120,9 +134,9 @@ ${UI_SHEETS_CLIENT_JS}
     </div>
   </div>
 
-  <div class="cs-backdrop" id="cs-backdrop">
-    <div class="cs-sheet" id="cs-sheet" role="dialog" aria-modal="true"></div>
-  </div>
+  <dialog class="cs-backdrop" id="cs-backdrop" aria-labelledby="cs-sheet-title">
+    <div class="cs-sheet" id="cs-sheet"></div>
+  </dialog>
 
   <script>${script}</script>
 </body>

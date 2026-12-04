@@ -10,7 +10,7 @@ export const UI_SHEETS_CLIENT_JS = `
     let mcpRpcSeq = 1;
 
     function getRepoDirArg() {
-      const q = new URLSearchParams(location.search).get('repo');
+      const q = IS_MCP_APP ? null : new URLSearchParams(location.search).get('repo');
       return q || DATA.rootDir || undefined;
     }
 
@@ -32,6 +32,7 @@ export const UI_SHEETS_CLIENT_JS = `
           resolve(val);
         };
         const onMsg = (ev) => {
+          if (ev.source !== window.parent) return;
           const d = ev && ev.data;
           if (d && d.jsonrpc === '2.0' && d.id === id) done(d);
         };
@@ -46,6 +47,7 @@ export const UI_SHEETS_CLIENT_JS = `
     }
 
     async function fetchSidecarJson(path, bodyObj, timeoutMs) {
+      if (IS_MCP_APP) return null;
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 35000) : null;
       try {
@@ -80,7 +82,7 @@ export const UI_SHEETS_CLIENT_JS = `
       const t = tr();
       sheetEl.innerHTML =
         '<div class="cs-sheet-head">' +
-          '<div class="cs-crumb"><strong>' + escHtml(title) + '</strong></div>' +
+          '<div class="cs-crumb"><strong id="cs-sheet-title">' + escHtml(title) + '</strong></div>' +
           '<button type="button" class="cs-close" id="cs-close-btn" aria-label="Close">✕</button>' +
         '</div>' +
         '<div class="cs-sheet-body">' +
@@ -96,7 +98,7 @@ export const UI_SHEETS_CLIENT_JS = `
             '<button type="button" class="cs-btn-ghost" id="cs-open-set-from-proto">' + escHtml(t.settings) + '</button>' +
           '</div>' +
         '</div>';
-      backdropEl.classList.add('is-open');
+      showSheet();
       const ta = document.getElementById('cs-prompt-ta');
       if (ta) { ta.value = promptText; ta.focus({ preventScroll: true }); ta.select(); ta.setSelectionRange(0, textLen(promptText)); }
       document.getElementById('cs-close-btn')?.addEventListener('click', closeSheet);
@@ -271,7 +273,7 @@ export const UI_SHEETS_CLIENT_JS = `
       const crumbZone = tr().zones[node.zoneKind] || (isEn() ? node.zoneKind : node.zoneTitle);
       sheetEl.innerHTML =
         '<div class="cs-sheet-head">' +
-          '<div class="cs-crumb"><span>' + escHtml(crumbZone) + '</span><span>›</span><strong>' + escHtml(shortName(node)) + '</strong></div>' +
+          '<div class="cs-crumb"><span>' + escHtml(crumbZone) + '</span><span>›</span><strong id="cs-sheet-title">' + escHtml(shortName(node)) + '</strong></div>' +
           '<button type="button" class="cs-close" id="cs-close-btn" aria-label="Close">✕</button>' +
         '</div>' +
         '<div class="cs-sheet-body">' +
@@ -300,7 +302,7 @@ export const UI_SHEETS_CLIENT_JS = `
           '</div>' +
         '</div>';
 
-      backdropEl.classList.add('is-open');
+      showSheet();
 
       document.getElementById('cs-close-btn')?.addEventListener('click', closeSheet);
       document.getElementById('cs-modal-refresh-proto')?.addEventListener('click', (e) => {
@@ -378,7 +380,7 @@ export const UI_SHEETS_CLIENT_JS = `
 
       sheetEl.innerHTML =
         '<div class="cs-sheet-head">' +
-          '<div class="cs-crumb"><strong>' + t.settings + '</strong></div>' +
+          '<div class="cs-crumb"><strong id="cs-sheet-title">' + t.settings + '</strong></div>' +
           '<button type="button" class="cs-close" id="cs-close-btn" aria-label="Close">✕</button>' +
         '</div>' +
         '<div class="cs-sheet-body">' +
@@ -439,7 +441,7 @@ export const UI_SHEETS_CLIENT_JS = `
           '</div>' +
         '</div>';
 
-      backdropEl.classList.add('is-open');
+      showSheet();
       document.getElementById('cs-close-btn')?.addEventListener('click', closeSheet);
 
       sheetEl.querySelectorAll('[data-preset-url]').forEach(btn => {
@@ -481,7 +483,7 @@ export const UI_SHEETS_CLIENT_JS = `
         CFG.llm.enabled = forceEnableLlm ? true : Boolean(document.getElementById('cs-set-llm')?.checked);
         CFG.llm.baseUrl = document.getElementById('cs-set-url')?.value?.trim() || 'https://api.openai.com/v1';
         CFG.llm.model = document.getElementById('cs-set-model')?.value?.trim() || 'gpt-4o-mini';
-        const rawKey = document.getElementById('cs-set-key')?.value?.trim() || '';
+        const rawKey = IS_MCP_APP ? '' : document.getElementById('cs-set-key')?.value?.trim() || '';
         if (rawKey) CFG.llm.hasApiKey = true;
 
         const patch = {
@@ -537,13 +539,24 @@ export const UI_SHEETS_CLIENT_JS = `
       });
     }
 
+    function showSheet() {
+      if (!backdropEl.open) {
+        backdropEl.showModal();
+      }
+      document.getElementById('cs-close-btn')?.focus();
+    }
+
     function closeSheet() {
+      backdropEl.close();
+    }
+
+    backdropEl.addEventListener('close', () => {
+      if (backdropEl.open) return;
       activeModalId = null;
       settingsOpen = false;
       hoveredId = DATA.activeDiagnosis?.targetNodeId || null;
-      backdropEl.classList.remove('is-open');
       updateHover();
-    }
+    });
 
     document.querySelectorAll('[data-lang-btn]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -560,9 +573,10 @@ export const UI_SHEETS_CLIENT_JS = `
       if (DATA.activeDiagnosis?.targetNodeId) openFileSheet(DATA.activeDiagnosis.targetNodeId);
     });
     backdropEl.addEventListener('click', (e) => { if (e.target === backdropEl) closeSheet(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
     window.addEventListener('resize', () => { if (!isCollapsed) drawDashedLines(); });
 
-    renderBoard();
-    setCollapsed(isCollapsed);
+    if (!IS_MCP_APP) {
+      renderBoard();
+      setCollapsed(isCollapsed);
+    }
 `;

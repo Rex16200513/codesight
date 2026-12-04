@@ -22,11 +22,22 @@ export const SERVER_INFO = {
   version: '1.0.4',
 };
 
+export const BOARD_RESOURCE_URI = 'ui://codesight/board.html';
+export const MCP_APP_MIME_TYPE = 'text/html;profile=mcp-app';
+export const SERVER_INSTRUCTIONS =
+  'When the user selects CodeSight and asks to inspect or understand their current project, call codesight_map first and show its interactive card in the conversation. Use codesight_ask for a feature or file search, codesight_trace for a named symbol, and codesight_diagnose for changes or errors. These tools also return a card. Pass the absolute path of the current local workspace when known. Keep the card as the main result and any accompanying text brief.';
+
+const boardMetadata = {
+  ui: { resourceUri: BOARD_RESOURCE_URI },
+  'openai/ui': { preferredModelDisplayMode: 'inline' },
+};
+
 export const TOOL_DEFINITIONS = [
   {
     name: 'codesight_map',
+    title: 'Open project architecture',
     description:
-      'Build an incremental AST + Dependency Graph comprehension map of a local repository. Reveals high-impact core hub files and plain-language roles per layer at near-zero token cost.',
+      'Open the interactive CodeSight board for a local repository. Use for requests such as “show my codebase”, “how is this project organized?”, or “看看我的代码结构”. Files on the board open their dependency details when selected.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -46,14 +57,13 @@ export const TOOL_DEFINITIONS = [
         },
       },
     },
-    _meta: {
-      ui: { resourceUri: 'ui://codesight/map/latest' },
-    },
+    _meta: boardMetadata,
   },
   {
     name: 'codesight_ask',
+    title: 'Find code in the project',
     description:
-      'Locate relevant code files using hybrid GraphRAG (BM25 + Bilingual Vector + 1-hop Dependency Graph RRF). Compresses whole-repo context by ~97% and returns exact symbol/dependency context.',
+      'Find where a feature, behavior, or file is implemented. Returns relevant files and an interactive CodeSight board focused on the best visible match.',
     inputSchema: {
       type: 'object',
       required: ['question'],
@@ -68,11 +78,13 @@ export const TOOL_DEFINITIONS = [
         },
       },
     },
+    _meta: boardMetadata,
   },
   {
     name: 'codesight_trace',
+    title: 'Trace code dependencies',
     description:
-      'Trace cross-file AST callers and callees of any function, React component, class, or type before editing it.',
+      'Trace cross-file AST callers and callees of a named function, React component, class, or type. Opens the CodeSight board at the matching file.',
     inputSchema: {
       type: 'object',
       required: ['symbol'],
@@ -87,12 +99,11 @@ export const TOOL_DEFINITIONS = [
         },
       },
     },
-    _meta: {
-      ui: { resourceUri: 'ui://codesight/trace/latest' },
-    },
+    _meta: boardMetadata,
   },
   {
     name: 'codesight_diagnose',
+    title: 'Inspect errors and changes',
     description:
       'Project a terminal error stack trace and/or current git diff onto the repository dependency & AST call graph. Computes Blast Radius, Safe Zones, Silent Regression traps (removed guards / empty catch / as any), and concrete Fix Directions.',
     inputSchema: {
@@ -112,9 +123,7 @@ export const TOOL_DEFINITIONS = [
         },
       },
     },
-    _meta: {
-      ui: { resourceUri: 'ui://codesight/diagnose/latest' },
-    },
+    _meta: boardMetadata,
   },
   {
     name: 'codesight_settings',

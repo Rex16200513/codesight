@@ -12,15 +12,32 @@ import {
   saveCodeSightConfig,
   toActiveLLMConfig,
   traceSymbol,
+  type CodeSightConfig,
   type CodeSightConfigPatch,
   type HostArchitectureOverride,
 } from '@codesight/core/engine';
 import type { JsonRpcResponse, UiResourceEntry } from './protocol.ts';
 import {
+  getBoardPreferences,
   renderSettingsCardHtml,
   renderTraceCardHtml,
   renderVisualProjectMapHtml,
 } from './uiCards.ts';
+
+function inspectionBoard(
+  repoMap: Awaited<ReturnType<typeof generateRepoMap>>,
+  config: CodeSightConfig,
+  paths: string[]
+) {
+  const { index, graph, callGraph } = repoMap;
+  const visualMap = buildVisualProjectMap(index, graph, callGraph);
+  const visiblePaths = new Set(visualMap.nodes.map(node => node.id));
+  return {
+    visualMap,
+    preferences: getBoardPreferences(config),
+    focusedFile: paths.find(file => visiblePaths.has(file)),
+  };
+}
 
 async function handleMapTool(
   id: string | number | null,
@@ -70,6 +87,7 @@ async function handleMapTool(
         { type: 'resource', resource: { uri, mimeType: 'text/html+mcp', text: html } },
       ],
       structuredContent: { map, blueprint, visualMap },
+      _meta: { codesightBoard: { visualMap, preferences: getBoardPreferences(cfg) } },
     },
   };
 }
@@ -80,7 +98,9 @@ async function handleAskTool(
   args: Record<string, unknown>
 ): Promise<JsonRpcResponse> {
   const question = String(args.question ?? '').trim();
-  const res = await askRepository(repoDir, question);
+  const repoMap = await generateRepoMap(repoDir);
+  const res = await askRepository(repoDir, question, { repoMap });
+  const board = inspectionBoard(repoMap, loadCodeSightConfig(repoDir), res.hits.map(hit => hit.file.path));
   const textSummary = [
     `CodeSight Ask · "${res.question}" (${res.retrievalMs}ms | saved ${res.savedPercent}% tokens: ${res.retrievedSliceTokens}/${res.wholeRepoTokens})`,
     ...res.hits.map(
@@ -95,6 +115,7 @@ async function handleAskTool(
     result: {
       content: [{ type: 'text', text: textSummary }],
       structuredContent: res,
+      _meta: { codesightBoard: board },
     },
   };
 }
@@ -106,7 +127,9 @@ async function handleTraceTool(
   uiResources: Map<string, UiResourceEntry>
 ): Promise<JsonRpcResponse> {
   const symbol = String(args.symbol ?? '').trim();
-  const trace = await traceSymbol(repoDir, symbol);
+  const repoMap = await generateRepoMap(repoDir);
+  const trace = await traceSymbol(repoDir, symbol, { repoMap });
+  const board = inspectionBoard(repoMap, loadCodeSightConfig(repoDir), trace.matches.map(match => match.symbol.file));
   const uri = 'ui://codesight/trace/latest';
   const html = renderTraceCardHtml(trace);
   uiResources.set(uri, { title: `CodeSight Trace (${symbol})`, html });
@@ -132,6 +155,7 @@ async function handleTraceTool(
         { type: 'resource', resource: { uri, mimeType: 'text/html+mcp', text: html } },
       ],
       structuredContent: trace,
+      _meta: { codesightBoard: board },
     },
   };
 }
@@ -194,6 +218,7 @@ async function handleDiagnoseTool(
         { type: 'resource', resource: { uri, mimeType: 'text/html+mcp', text: html } },
       ],
       structuredContent: report,
+      _meta: { codesightBoard: { visualMap, preferences: getBoardPreferences(cfg) } },
     },
   };
 }

@@ -45,7 +45,7 @@ export function startStreamableHttpTransport(handler: McpMessageHandler, port = 
 
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Mcp-Session-Id');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, Mcp-Session-Id, MCP-Protocol-Version');
 
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
@@ -88,6 +88,12 @@ export function startStreamableHttpTransport(handler: McpMessageHandler, port = 
           JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } })
         );
       }
+      return;
+    }
+
+    if (url.pathname === '/mcp') {
+      res.writeHead(405, { Allow: 'POST, OPTIONS' });
+      res.end();
       return;
     }
 

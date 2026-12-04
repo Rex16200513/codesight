@@ -35,6 +35,17 @@ jobs:
           npm run typecheck
           npm test
 
+      - name: Package desktop plugins
+        run: |
+          node scripts/package-desktop.mjs claude release-assets/CodeSight-Claude-Desktop.mcpb
+          node scripts/package-desktop.mjs openai release-assets/CodeSight-OpenAI-Desktop.zip
+
+      - name: Upload desktop plugins
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-plugin-assets
+          path: release-assets/*
+
   package-macos-hud:
     name: Package Native macOS HUD (arm64)
     runs-on: macos-15
@@ -79,6 +90,12 @@ jobs:
           name: macos-hud-assets
           path: release-assets
 
+      - name: Download desktop plugins
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-plugin-assets
+          path: release-assets
+
       - name: Create or update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -88,4 +105,6 @@ jobs:
           make_latest: true
           files: |
             release-assets/CodeSight-macOS-arm64.zip
+            release-assets/CodeSight-Claude-Desktop.mcpb
+            release-assets/CodeSight-OpenAI-Desktop.zip
             release-assets/SHA256SUMS.txt

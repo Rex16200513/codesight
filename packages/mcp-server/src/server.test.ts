@@ -2,10 +2,75 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import test from 'node:test';
-import { startStreamableHttpMcpServer } from './server.ts';
+import { BOARD_RESOURCE_URI, MCP_APP_MIME_TYPE } from './protocol.ts';
+import { CodeSightMcpHandler, startStreamableHttpMcpServer } from './server.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const SERVER_ENTRY = path.resolve(import.meta.dirname, './index.ts');
+
+test('MCP Apps hosts can prefetch the CodeSight board and receive data for each tool call', async () => {
+  const handler = new CodeSightMcpHandler();
+  const init = await handler.handleMessage({ jsonrpc: '2.0', id: 0, method: 'initialize' });
+  assert.match((init?.result as { instructions: string }).instructions, /call codesight_map first/);
+  const list = await handler.handleMessage({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+  type ToolMetadata = { ui: { resourceUri: string }; 'openai/ui': { preferredModelDisplayMode: string } };
+  const tools = (list?.result as { tools: Array<{ name: string; _meta?: ToolMetadata }> }).tools;
+  for (const name of ['codesight_map', 'codesight_ask', 'codesight_trace', 'codesight_diagnose']) {
+    const metadata = tools.find(tool => tool.name === name)?._meta;
+    assert.equal(metadata?.ui.resourceUri, BOARD_RESOURCE_URI);
+    assert.equal(metadata?.['openai/ui'].preferredModelDisplayMode, 'inline');
+  }
+
+  const resourceRequest = { jsonrpc: '2.0' as const, id: 2, method: 'resources/read', params: { uri: BOARD_RESOURCE_URI } };
+  const prefetch = await handler.handleMessage(resourceRequest);
+  const { mimeType, text } = (prefetch?.result as { contents: Array<{ mimeType: string; text: string }> }).contents[0];
+  assert.equal(mimeType, MCP_APP_MIME_TYPE);
+  assert.match(text, /<dialog[^>]+aria-labelledby="cs-sheet-title"/);
+  assert.match(text, /ui\/initialize/);
+  assert.match(text, /ui\/notifications\/tool-result/);
+
+  const map = await handler.handleMessage({
+    jsonrpc: '2.0',
+    id: 3,
+    method: 'tools/call',
+    params: { name: 'codesight_map', arguments: { repoDir: REPO_ROOT } },
+  });
+  type BoardResult = { _meta: { codesightBoard: {
+    focusedFile?: string;
+    visualMap: { nodes: Array<{ id: string }>; activeDiagnosis?: unknown };
+  } } };
+  const mapData = (map?.result as BoardResult)._meta.codesightBoard.visualMap;
+  assert.ok(mapData.nodes.length > 0);
+  assert.equal(mapData.activeDiagnosis, undefined);
+
+  const diagnosis = await handler.handleMessage({
+    jsonrpc: '2.0',
+    id: 4,
+    method: 'tools/call',
+    params: {
+      name: 'codesight_diagnose',
+      arguments: { repoDir: REPO_ROOT, rawError: 'packages/core/src/schema.ts(104,3): error TS2322: Type mismatch.' },
+    },
+  });
+  assert.ok((diagnosis?.result as BoardResult)._meta.codesightBoard.visualMap.activeDiagnosis);
+
+  for (const [name, args] of [
+    ['codesight_ask', { question: 'CodeSightMcpHandler' }],
+    ['codesight_trace', { symbol: 'renderVisualProjectMapHtml' }],
+  ] as const) {
+    const response = await handler.handleMessage({
+      jsonrpc: '2.0',
+      id: 5,
+      method: 'tools/call',
+      params: { name, arguments: { repoDir: REPO_ROOT, ...args } },
+    });
+    const { visualMap, focusedFile } = (response?.result as BoardResult)._meta.codesightBoard;
+    assert.ok(focusedFile);
+    assert.ok(visualMap.nodes.some(node => node.id === focusedFile));
+    if (name === 'codesight_trace') assert.equal(focusedFile, 'packages/mcp-server/src/uiCards.ts');
+  }
+  assert.deepEqual(await handler.handleMessage(resourceRequest), prefetch);
+});
 
 test('Stdio MCP Server handles initialize, tools/list, tools/call (trace & diagnose), and ui:// resource read', async () => {
   const child = spawn(process.execPath, ['--experimental-strip-types', SERVER_ENTRY], {
@@ -95,6 +160,9 @@ test('Streamable HTTP MCP Server (/mcp) serves ChatGPT & Antigravity remote requ
   const port = typeof addr === 'object' && addr ? addr.port : 4318;
 
   try {
+    const get = await fetch(`http://127.0.0.1:${port}/mcp`);
+    assert.equal(get.status, 405);
+
     const resp = await fetch(`http://127.0.0.1:${port}/mcp`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

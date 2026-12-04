@@ -1,5 +1,8 @@
 import {
+  BOARD_RESOURCE_URI,
+  MCP_APP_MIME_TYPE,
   SERVER_INFO,
+  SERVER_INSTRUCTIONS,
   TOOL_DEFINITIONS,
   type JsonRpcRequest,
   type JsonRpcResponse,
@@ -7,8 +10,15 @@ import {
 } from './protocol.ts';
 import { executeCodeSightTool } from './toolHandlers.ts';
 import { startStdioTransport, startStreamableHttpTransport } from './transports.ts';
+import { renderVisualProjectMapHtml } from './uiCards.ts';
 
 export { SERVER_INFO, TOOL_DEFINITIONS, type JsonRpcRequest, type JsonRpcResponse, type UiResourceEntry };
+
+const boardResource = {
+  uri: BOARD_RESOURCE_URI,
+  name: 'CodeSight Architecture and Diagnosis',
+  mimeType: MCP_APP_MIME_TYPE,
+};
 
 /**
  * Core protocol handler shared identically between Stdio (local agents) and Streamable HTTP (ChatGPT / Remote MCP).
@@ -35,9 +45,13 @@ export class CodeSightMcpHandler {
             result: {
               protocolVersion: clientProto,
               serverInfo: SERVER_INFO,
+              instructions: SERVER_INSTRUCTIONS,
               capabilities: {
                 tools: { listChanged: false },
                 resources: { subscribe: false, listChanged: false },
+                extensions: {
+                  'io.modelcontextprotocol/ui': { mimeTypes: [MCP_APP_MIME_TYPE] },
+                },
                 experimental: {
                   'io.modelcontextprotocol/ui': { supported: true },
                 },
@@ -65,12 +79,20 @@ export class CodeSightMcpHandler {
           return {
             jsonrpc: '2.0',
             id: msg.id,
-            result: { resources },
+            result: { resources: [boardResource, ...resources] },
           };
         }
 
         case 'resources/read': {
           const uri = String(msg.params?.uri ?? '');
+          if (uri === BOARD_RESOURCE_URI) {
+            const { mimeType } = boardResource;
+            return {
+              jsonrpc: '2.0',
+              id: msg.id,
+              result: { contents: [{ uri, mimeType, text: renderVisualProjectMapHtml() }] },
+            };
+          }
           const found = this.uiResources.get(uri);
           if (!found) {
             return {

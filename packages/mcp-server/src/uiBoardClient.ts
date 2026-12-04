@@ -341,7 +341,7 @@ export const UI_BOARD_CLIENT_JS = `
               '</span>';
             }
 
-            return '<button type="button" class="cs-row' + (isFault ? ' is-fault' : '') + '" data-node-id="' + escHtml(n.id) + '" title="' + escHtml(n.path + (n.lines ? ' (' + n.lines + 'L)' : '')) + '">' +
+            return '<button type="button" aria-haspopup="dialog" class="cs-row' + (isFault ? ' is-fault' : '') + '" data-node-id="' + escHtml(n.id) + '" title="' + escHtml(n.path + (n.lines ? ' (' + n.lines + 'L)' : '')) + '">' +
               '<span class="cs-row-name">' + escHtml(shortName(n)) + '</span>' +
               rightEl +
             '</button>';

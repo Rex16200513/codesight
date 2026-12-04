@@ -389,11 +389,15 @@ export async function generateRepoMap(
 export async function traceSymbol(
   rootDir: string,
   symbolQuery: string,
-  options?: { provider?: GraphProvider; mcpConfig?: McpGraphProviderConfig }
+  options?: {
+    provider?: GraphProvider;
+    mcpConfig?: McpGraphProviderConfig;
+    repoMap?: Awaited<ReturnType<typeof generateRepoMap>>;
+  }
 ): Promise<SymbolTraceReport> {
   const startedAt = Date.now();
   const provider = options?.provider ?? createGraphProvider(options?.mcpConfig);
-  const { index, callGraph } = await generateRepoMap(rootDir, { provider });
+  const { index, callGraph } = options?.repoMap ?? await generateRepoMap(rootDir, { provider });
 
   const q = symbolQuery.toLowerCase();
   const matchedSymbols = Object.values(callGraph.symbolsById)
@@ -432,6 +436,7 @@ export async function askRepository(
     llmConfig?: LLMConfig;
     provider?: GraphProvider;
     mcpConfig?: McpGraphProviderConfig;
+    repoMap?: Awaited<ReturnType<typeof generateRepoMap>>;
   }
 ): Promise<{
   repoName: string;
@@ -448,7 +453,7 @@ export async function askRepository(
   embeddingMode: string;
 }> {
   const startedAt = Date.now();
-  const { map, index, graph } = await generateRepoMap(rootDir, {
+  const { map, index, graph } = options?.repoMap ?? await generateRepoMap(rootDir, {
     embeddingConfig: options?.embeddingConfig,
     provider: options?.provider,
     mcpConfig: options?.mcpConfig,

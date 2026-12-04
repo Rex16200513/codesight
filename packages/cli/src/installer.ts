@@ -303,8 +303,8 @@ export function installCodeSightPlugin(options: {
       const snippet = [
         '# 1. 启动 CodeSight Streamable HTTP MCP 服务:',
         'npm run mcp:http',
-        '# 2. 暴露 HTTPS 端点（例如 cloudflared tunnel --url http://127.0.0.1:4318）',
-        '# 3. 在 ChatGPT Apps / Connector 设置中填入: https://<your-domain>/mcp',
+        '# 2. 在 ChatGPT 插件页选择「添加自定义 MCP 服务器」，使用 Secure MCP Tunnel 连接 http://127.0.0.1:4318/mcp',
+        '# 3. 安装个人插件，在 ChatGPT Work 输入 @CodeSight 并请求生成架构图',
       ].join('\n');
       results.push({
         target: 'chatgpt',

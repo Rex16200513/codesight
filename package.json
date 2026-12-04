@@ -1,6 +1,6 @@
 {
   "name": "codesight",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "license": "MIT",
   "description": "CodeSight — Local-first GraphRAG code comprehension, visual architecture cards (MCP Apps / DeepSeek Harness), and native macOS HUD for AI coding.",
@@ -34,6 +34,8 @@
     "cs": "node packages/cli/dist/cli.js",
     "mcp:stdio": "node packages/mcp-server/dist/index.js",
     "mcp:http": "node packages/mcp-server/dist/index.js --http",
+    "mcpb:pack": "npm run build --workspace=@codesight/core && npm run build --workspace=@codesight/mcp-server && node scripts/package-desktop.mjs claude",
+    "openai:pack": "npm run build --workspace=@codesight/core && npm run build --workspace=@codesight/mcp-server && node scripts/package-desktop.mjs openai",
     "hud:build": "bash apps/macos-hud/build.sh",
     "hud:open": "bash apps/macos-hud/build.sh && open apps/macos-hud/dist/CodeSight.app",
     "dev": "npm run dev --workspace=@codesight/hud",

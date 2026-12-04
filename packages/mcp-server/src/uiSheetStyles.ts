@@ -1,22 +1,25 @@
 export const SHEET_CSS = `
-  /* Apple Frosted Sheet Backdrop */
   .cs-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 40;
+    margin: auto;
+    padding: 0;
+    border: 0;
+    width: min(560px, calc(100% - 32px));
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+    background: transparent;
+  }
+  .cs-backdrop::backdrop {
     background: rgba(0, 0, 0, 0.28);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
   }
-  .cs-backdrop.is-open { display: flex; }
 
   .cs-sheet {
-    width: min(560px, 100%);
-    max-height: calc(100vh - 32px);
+    width: 100%;
+    max-height: calc(100dvh - 32px);
     overflow-y: auto;
     background: var(--cs-bg);
     color: var(--cs-ink);
