@@ -2,6 +2,12 @@
 
 All notable changes to **CodeSight** are documented in this file.
 
+## [1.0.7](https://github.com/Rex16200513/codesight/releases/tag/v1.0.7) - 2026-12-04
+
+- Added a local ChatGPT Work entry point to the OpenAI desktop plugin. The bundled engine produces the original interactive architecture card for local projects.
+- The current conversation can read a selected UI component and add a source-based wireframe to the existing card while keeping its architecture zones intact.
+- Added tests that run against the extracted desktop package, covering the local Work renderer, Codex MCP output, and workspace-bound MCP access.
+
 ## [1.0.4] - 2026-11-25
 
 ### Added

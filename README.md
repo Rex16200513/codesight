@@ -164,10 +164,13 @@ Built for long debugging threads: click the top bar or chevron to collapse any c
 
 ### ChatGPT Work local projects
 
-1. Download v1.0.7 or later of `CodeSight-OpenAI-Desktop.zip` from [GitHub Releases](https://github.com/Rex16200513/codesight/releases). Extract it, run `codex plugin marketplace add .` from that folder, and install CodeSight from **Plugins → CodeSight Local** in the desktop app.
-2. In a Work conversation with access to the local project, select `@CodeSight` and ask “Show me how this project is organized.” Click a file in the inline board to inspect its role and dependencies.
+1. Download [CodeSight-OpenAI-Desktop.zip](https://github.com/Rex16200513/codesight/releases/latest/download/CodeSight-OpenAI-Desktop.zip) (v1.0.7 or later). With Node.js and the Codex CLI installed, extract the ZIP, run `codex plugin marketplace add .` from the extracted folder, then run `codex plugin add codesight@codesight-local`. You can also install the plugin from **Plugins → CodeSight Local** in the desktop app after registering the marketplace.
+2. In a Work conversation with access to your local project, select `@CodeSight` and ask “Show me how this project is organized.” Click a file in the inline board to inspect its role and dependencies.
+3. For a UI component, click **Generate with current AI** in the file details, or ask CodeSight to generate a wireframe for its repo-relative path. The conversation model uses the component source and adds the wireframe to the existing board.
 
-The bundled engine analyzes the project locally. This flow needs no tunnel or API key. The packaged renderer has been tested. Automatic activation in the Work client still needs end-to-end verification.
+To upgrade, replace the previously registered extract with the new one at the same path and rerun `codex plugin add codesight@codesight-local`. Check the installed version with `codex plugin list --marketplace codesight-local --json`.
+
+The bundled engine analyzes the project locally. This flow needs no tunnel or API key. The released ZIP and the in-chat wireframe update have been tested. Automatic activation in a new Work conversation still needs end-to-end verification.
 
 ### Codex local plugin
 

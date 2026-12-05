@@ -164,10 +164,13 @@ CodeSight 不是把代码随便切块丢进向量库，而是在本地对代码�
 
 ### ChatGPT Work 本地项目
 
-1. 从 [GitHub Release](https://github.com/Rex16200513/codesight/releases) 下载 v1.0.7 或更新版本的 `CodeSight-OpenAI-Desktop.zip`。解压后在目录里执行 `codex plugin marketplace add .`，再从桌面端的 **插件 → CodeSight Local** 安装。
+1. 下载 [CodeSight-OpenAI-Desktop.zip](https://github.com/Rex16200513/codesight/releases/latest/download/CodeSight-OpenAI-Desktop.zip)（v1.0.7 或更新版本）。本机有 Node.js 和 Codex CLI 后，在解压目录里执行 `codex plugin marketplace add .`，再执行 `codex plugin add codesight@codesight-local`。添加安装源后也可以从桌面端的 **插件 → CodeSight Local** 安装。
 2. 在 Work 对话里选中 Mac 上的项目和 `@CodeSight`，直接问「帮我看看项目的代码结构」。架构图显示在回复里，点击文件可查看职责和依赖。
+3. 想看 UI 组件的线框，在文件详情里点 **用当前 AI 生成原型**，也可以在对话里给出组件的仓库相对路径。当前对话的 AI 会根据源码生成线框，并把它加进原来的架构图。
 
-本地方式由安装包里的引擎扫描项目，无需配置隧道或 API Key。安装包的本地渲染流程已验证，Work 的插件自动触发仍待客户端实测。
+升级时，将新版解压到之前注册的安装源目录，再运行 `codex plugin add codesight@codesight-local`。用 `codex plugin list --marketplace codesight-local --json` 检查版本。
+
+安装包里的引擎在本机扫描项目，无需隧道或 API Key。已验证发布包和对话内的线框回填。新版能否在新开的 Work 会话里自动触发仍待客户端实测。
 
 ### Codex 本地插件
 
